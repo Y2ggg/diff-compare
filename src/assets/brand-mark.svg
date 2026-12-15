@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <linearGradient id="bm-bg" x1="4" y1="2" x2="28" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1D2738"/>
+      <stop offset="1" stop-color="#0B0F16"/>
+    </linearGradient>
+    <linearGradient id="bm-left" x1="7" y1="8" x2="14" y2="22" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF9A9A"/>
+      <stop offset="1" stop-color="#FF5F63"/>
+    </linearGradient>
+    <linearGradient id="bm-right" x1="18" y1="8" x2="26" y2="25" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#86F3BC"/>
+      <stop offset="1" stop-color="#2ED28E"/>
+    </linearGradient>
+    <linearGradient id="bm-mid" x1="16" y1="7" x2="16" y2="25" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9BB9FF"/>
+      <stop offset="1" stop-color="#6D8FF5"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#bm-bg)"/>
+  <rect x="1" y="1" width="30" height="30" rx="9" stroke="white" stroke-opacity="0.14" stroke-width="1"/>
+  <rect x="7" y="8.4" width="7.2" height="2.4" rx="1.2" fill="url(#bm-left)"/>
+  <rect x="7" y="13.4" width="5.2" height="2.4" rx="1.2" fill="url(#bm-left)" opacity="0.82"/>
+  <rect x="7" y="18.4" width="7.2" height="2.4" rx="1.2" fill="url(#bm-left)" opacity="0.6"/>
+  <rect x="17.8" y="8.4" width="7.2" height="2.4" rx="1.2" fill="url(#bm-right)"/>
+  <rect x="17.8" y="13.4" width="7.2" height="2.4" rx="1.2" fill="url(#bm-right)" opacity="0.82"/>
+  <rect x="20" y="18.4" width="5" height="2.4" rx="1.2" fill="url(#bm-right)" opacity="0.7"/>
+  <rect x="17.8" y="22.6" width="4" height="2.1" rx="1.05" fill="url(#bm-right)" opacity="0.48"/>
+  <rect x="15.55" y="7" width="0.9" height="18" rx="0.45" fill="url(#bm-mid)" opacity="0.7"/>
+  <circle cx="16" cy="16" r="2.1" fill="#0E131C" stroke="url(#bm-mid)" stroke-width="1.15"/>
+  <circle cx="16" cy="16" r="0.72" fill="#9BB9FF"/>
+</svg>

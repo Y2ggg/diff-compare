@@ -1,0 +1,50 @@
+name: Feature request
+description: Suggest an improvement or a new capability.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        DiffCompare intentionally stays focused on **text comparison**. Before requesting a feature, consider whether it belongs in this tool or in a general-purpose editor / diff tool.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior you'd like to see. Sketches or screenshots are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Which area does this touch?
+      options:
+        - Diff engine / alignment / highlighting
+        - Comparison view & navigation
+        - Merge / edit / save workflow
+        - Encodings & line endings
+        - Export (HTML / patch)
+        - Desktop integration (menus, shortcuts, window)
+        - Visual design / accessibility
+        - Docs / tooling / packaging
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true

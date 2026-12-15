@@ -1,0 +1,515 @@
+/* ==========================================================================
+   Diff view — two fixed side-by-side panes
+   - Both file panes are ALWAYS visible; each pane scrolls horizontally on its
+     own when wrapping is off.
+   - Vertical scrolling is synchronized; rows are height-matched in wrap mode.
+   - Line-number gutters stay sticky while a pane scrolls horizontally.
+   ========================================================================== */
+
+.diff-table {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ui-content-bg);
+}
+
+.diff-panes {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--ui-content-bg);
+}
+
+.diff-pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--ui-content-bg);
+}
+
+.diff-pane--right {
+  border-left: 1px solid var(--diff-divider);
+}
+
+/* Only the left pane shows a vertical scrollbar; vertical position is synced
+   both ways so either pane can be wheel/trackpad scrolled. */
+.diff-pane--right::-webkit-scrollbar:vertical {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+.diff-pane-inner {
+  position: relative;
+  min-height: 100%;
+  padding-bottom: 28px;
+}
+
+.diff-pane-inner.is-wrap {
+  width: 100%;
+}
+
+.diff-pane-inner.is-nowrap {
+  width: max-content;
+  min-width: 100%;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Rows & tone backgrounds                                                     */
+/* -------------------------------------------------------------------------- */
+
+.diff-row {
+  --row-tint: transparent;
+  --row-hatch: none;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--gutter-w) minmax(0, 1fr);
+  align-items: stretch;
+  min-height: var(--code-line);
+  background-color: var(--row-tint);
+  background-image: var(--row-hatch);
+}
+
+.diff-pane-inner.is-nowrap .diff-row {
+  min-width: 100%;
+}
+
+.diff-row[data-block-index]:not([data-block-index='']) {
+  cursor: pointer;
+}
+
+.diff-pane--left .diff-row--modified,
+.diff-pane--left .diff-row--eof {
+  --row-tint: var(--diff-del-row);
+}
+
+.diff-pane--left .diff-row--deleted {
+  --row-tint: var(--diff-del-row-strong);
+}
+
+.diff-pane--left .diff-row--inserted {
+  --row-tint: var(--diff-filler-bg);
+  --row-hatch: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    var(--diff-filler-stripe) 6px 12px
+  );
+}
+
+.diff-pane--right .diff-row--modified,
+.diff-pane--right .diff-row--eof {
+  --row-tint: var(--diff-add-row);
+}
+
+.diff-pane--right .diff-row--inserted {
+  --row-tint: var(--diff-add-row-strong);
+}
+
+.diff-pane--right .diff-row--deleted {
+  --row-tint: var(--diff-filler-bg);
+  --row-hatch: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    var(--diff-filler-stripe) 6px 12px
+  );
+}
+
+/* Soft hover veil across the row (under text, above row background). */
+.diff-row::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: transparent;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.diff-row:hover::after {
+  background: var(--diff-equal-hover);
+}
+
+/* Line-number gutters: sticky horizontally, opaque so scrolled text never
+   shows through them. */
+.diff-gutter {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 0 10px 0 4px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: calc(var(--code-size) - 2px);
+  line-height: var(--code-line);
+  color: var(--diff-gutter-text);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+  background-color: var(--ui-content-bg);
+  background-image: linear-gradient(var(--row-tint), var(--row-tint)), var(--row-hatch);
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.diff-row.is-active .diff-gutter {
+  color: var(--diff-gutter-text-active);
+  font-weight: 600;
+}
+
+.diff-pane--left .diff-row.is-active .diff-gutter {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.diff-pane--right .diff-row.is-active .diff-cell {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+
+/* Cells */
+
+.diff-cell {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  padding: 0 14px;
+  font-family: var(--font-mono);
+  font-size: var(--code-size);
+  line-height: var(--code-line);
+  color: var(--text-primary);
+}
+
+.diff-row--equal .diff-cell {
+  color: var(--text-secondary);
+}
+
+.diff-pane--left .diff-row--eof .eof-line {
+  color: var(--danger);
+}
+
+.diff-pane--right .diff-row--eof .eof-line {
+  color: var(--success);
+}
+
+.diff-line-text {
+  display: block;
+  min-height: var(--code-line);
+  tab-size: 4;
+  -moz-tab-size: 4;
+}
+
+.diff-pane-inner.is-wrap .diff-line-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.diff-pane-inner.is-nowrap .diff-line-text {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+/* Floating block actions, centered on the seam at the active block's first row */
+
+.block-actions {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 12;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-md), 0 0 0 2px var(--ui-content-bg);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+:root[data-theme='light'] .block-actions {
+  background: #ffffff;
+}
+
+.block-action {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background var(--dur-fast), color var(--dur-fast), transform var(--dur-fast);
+}
+
+.block-action--left {
+  color: var(--danger);
+}
+
+.block-action--left:hover {
+  background: var(--danger-soft);
+  transform: scale(1.08);
+}
+
+.block-action--right {
+  color: var(--success);
+}
+
+.block-action--right:hover {
+  background: var(--success-soft);
+  transform: scale(1.08);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Inline segments & search highlights                                         */
+/* -------------------------------------------------------------------------- */
+
+.seg {
+  border-radius: 3px;
+}
+
+.seg--delete {
+  background: var(--diff-del-inline);
+  box-shadow: inset 0 -1px 0 var(--diff-del-inline-border);
+}
+
+.seg--insert {
+  background: var(--diff-add-inline);
+  box-shadow: inset 0 -1px 0 var(--diff-add-inline-border);
+}
+
+.search-hit {
+  background: var(--search-hit-bg);
+  box-shadow: 0 0 0 1px var(--search-hit-border);
+  border-radius: 2px;
+  color: var(--text-primary);
+}
+
+.search-hit--active {
+  background: var(--search-active-bg);
+  color: var(--search-active-text);
+  box-shadow: 0 0 0 1px var(--search-active-bg), 0 0 14px rgba(251, 191, 36, 0.4);
+  border-radius: 2px;
+  font-weight: 600;
+}
+
+/* -------------------------------------------------------------------------- */
+/* EOF row                                                                     */
+/* -------------------------------------------------------------------------- */
+
+.eof-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--code-line);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 540;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.eof-icon {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.95;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Identical banner & collapsed gaps                                           */
+/* -------------------------------------------------------------------------- */
+
+.identical-banner {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 12px 14px 10px;
+  padding: 10px 14px 10px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--success-border);
+  background: linear-gradient(
+    90deg,
+    var(--success-soft) 0%,
+    color-mix(in srgb, var(--success-soft) 52%, transparent) 62%,
+    transparent 100%
+  );
+  overflow: hidden;
+  animation: banner-in 260ms var(--ease-out);
+}
+
+.identical-banner::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--success);
+  opacity: 0.9;
+}
+
+.identical-icon {
+  display: inline-flex;
+  color: var(--success);
+  flex-shrink: 0;
+}
+
+.identical-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.identical-title {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--text-primary);
+  letter-spacing: 0.005em;
+}
+
+.identical-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.identical-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--success-border);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--success);
+  letter-spacing: 0.02em;
+}
+
+.collapsed-gap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 100%;
+  height: 34px;
+  padding: 0 16px;
+  background: color-mix(in srgb, var(--bg-surface-2) 52%, transparent);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.diff-pane--right .collapsed-gap {
+  border-top-color: transparent;
+  border-bottom-color: transparent;
+  background: transparent;
+}
+
+.diff-pane--right .collapsed-gap:hover {
+  background: var(--accent-softer);
+}
+
+.collapsed-gap:hover {
+  background: var(--accent-softer);
+  color: var(--accent);
+}
+
+.collapsed-gap-rule {
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--border-subtle);
+  transition: background var(--dur-fast);
+}
+
+.collapsed-gap:hover .collapsed-gap-rule {
+  background: var(--accent-border);
+}
+
+.collapsed-gap-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.collapsed-gap--right .collapsed-gap-label {
+  font-size: 0;
+  gap: 0;
+}
+
+.collapsed-gap--right .collapsed-gap-label b {
+  display: none;
+}
+
+.collapsed-gap--right .collapsed-gap-dots {
+  font-size: 13px;
+}
+
+.collapsed-gap-label b {
+  color: var(--text-secondary);
+  font-weight: 620;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.collapsed-gap:hover .collapsed-gap-label b {
+  color: var(--accent);
+}
+
+.collapsed-gap-dots {
+  color: var(--text-faint);
+  letter-spacing: 0.1em;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.collapsed-gap:hover .collapsed-gap-dots {
+  color: var(--accent);
+}
+
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Responsive                                                                  */
+/* -------------------------------------------------------------------------- */
+
+@media (max-width: 1200px) {
+  .diff-cell {
+    padding: 0 10px;
+  }
+
+  .diff-gutter {
+    padding-right: 8px;
+  }
+
+  .identical-banner {
+    margin: 10px 10px 8px;
+  }
+}

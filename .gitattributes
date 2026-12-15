@@ -1,0 +1,18 @@
+* text=auto eol=lf
+
+# Keep binary assets untouched
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.icns binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.dmg binary
+*.zip binary
+
+# Generated / lockfile noise
+package-lock.json linguist-generated=true
+docs/screenshots/*.png linguist-documentation=true

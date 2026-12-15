@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="160" y1="80" x2="880" y2="980" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1B2638"/>
+      <stop offset="0.52" stop-color="#111722"/>
+      <stop offset="1" stop-color="#080B11"/>
+    </linearGradient>
+    <radialGradient id="glowBlue" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(300 240) rotate(48) scale(560)">
+      <stop stop-color="#6E9BFF" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#6E9BFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowGreen" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(800 800) rotate(-135) scale(500)">
+      <stop stop-color="#35D99A" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#35D99A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowRed" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(210 820) rotate(-45) scale(440)">
+      <stop stop-color="#FF6B70" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#FF6B70" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="leftLine" x1="200" y1="280" x2="470" y2="760" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFA3A0"/>
+      <stop offset="0.55" stop-color="#FF7778"/>
+      <stop offset="1" stop-color="#F2545B"/>
+    </linearGradient>
+    <linearGradient id="rightLine" x1="560" y1="280" x2="840" y2="760" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9BF6CB"/>
+      <stop offset="0.55" stop-color="#5BE9AC"/>
+      <stop offset="1" stop-color="#26C98A"/>
+    </linearGradient>
+    <linearGradient id="midLine" x1="512" y1="240" x2="512" y2="790" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A9C1FF"/>
+      <stop offset="1" stop-color="#6F8FF7"/>
+    </linearGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="26" stdDeviation="34" flood-color="#000000" flood-opacity="0.5"/>
+    </filter>
+    <filter id="lineGlow" x="-40%" y="-80%" width="180%" height="260%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect x="44" y="44" width="936" height="936" rx="216" fill="url(#bg)" filter="url(#softShadow)"/>
+  <rect x="44" y="44" width="936" height="936" rx="216" fill="url(#glowBlue)"/>
+  <rect x="44" y="44" width="936" height="936" rx="216" fill="url(#glowGreen)"/>
+  <rect x="44" y="44" width="936" height="936" rx="216" fill="url(#glowRed)"/>
+  <rect x="46" y="46" width="932" height="932" rx="214" stroke="white" stroke-opacity="0.13" stroke-width="4"/>
+  <rect x="76" y="76" width="872" height="872" rx="190" stroke="white" stroke-opacity="0.045" stroke-width="2"/>
+
+  <!-- left column: removed side -->
+  <g filter="url(#lineGlow)">
+    <rect x="208" y="274" width="278" height="54" rx="27" fill="url(#leftLine)"/>
+    <rect x="208" y="378" width="214" height="54" rx="27" fill="url(#leftLine)" opacity="0.82"/>
+    <rect x="208" y="482" width="278" height="54" rx="27" fill="url(#leftLine)" opacity="0.72"/>
+    <rect x="208" y="586" width="168" height="54" rx="27" fill="url(#leftLine)" opacity="0.58"/>
+    <rect x="208" y="690" width="242" height="54" rx="27" fill="url(#leftLine)" opacity="0.42"/>
+  </g>
+
+  <!-- right column: added side -->
+  <g filter="url(#lineGlow)">
+    <rect x="538" y="274" width="278" height="54" rx="27" fill="url(#rightLine)"/>
+    <rect x="538" y="378" width="278" height="54" rx="27" fill="url(#rightLine)" opacity="0.86"/>
+    <rect x="538" y="482" width="208" height="54" rx="27" fill="url(#rightLine)" opacity="0.78"/>
+    <rect x="538" y="586" width="264" height="54" rx="27" fill="url(#rightLine)" opacity="0.68"/>
+    <rect x="538" y="690" width="178" height="54" rx="27" fill="url(#rightLine)" opacity="0.52"/>
+  </g>
+
+  <!-- center divider + merge node -->
+  <rect x="506" y="246" width="12" height="532" rx="6" fill="url(#midLine)" opacity="0.55"/>
+  <circle cx="512" cy="512" r="68" fill="#0D121B" stroke="url(#midLine)" stroke-width="10"/>
+  <path d="M490 512H534M534 512L517 495M534 512L517 529" stroke="#B8CCFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="512" cy="512" r="88" stroke="white" stroke-opacity="0.06" stroke-width="2"/>
+</svg>
