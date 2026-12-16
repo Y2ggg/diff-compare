@@ -2,6 +2,7 @@
 
 [简体中文](README.md) | English
 
+[![CI](https://github.com/Y2ggg/diff-compare/actions/workflows/ci.yml/badge.svg)](https://github.com/Y2ggg/diff-compare/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS arm64](https://img.shields.io/badge/platform-macOS%20arm64-lightgrey)](#download)
 [![Tests: 200 unit + 15 E2E](https://img.shields.io/badge/tests-200%20unit%20%2B%2015%20E2E-brightgreen)](#testing)
@@ -30,7 +31,7 @@
 
 ## Download
 
-Grab the latest macOS arm64 build from **[GitHub Releases](../../releases/latest)**:
+Grab the latest macOS arm64 build from **[GitHub Releases](https://github.com/Y2ggg/diff-compare/releases/latest)**:
 
 - `DiffCompare-<version>-macOS-arm64.dmg` — mount and drag DiffCompare into Applications
 - `DiffCompare-<version>-macOS-arm64.zip` — extract with Finder/Archive Utility (or `ditto -x -k <zip> <dir>`) and double-click `DiffCompare.app`; CLI `unzip` may drop extended attributes and break the signature seal

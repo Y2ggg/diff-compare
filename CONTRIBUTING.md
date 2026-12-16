@@ -19,7 +19,7 @@ Requirements:
 - npm (the lockfile is generated with npm 11 and the public npm registry)
 
 ```bash
-git clone <your-fork-url> diff-compare
+git clone https://github.com/Y2ggg/diff-compare.git
 cd diff-compare
 npm ci
 npm run dev        # Vite dev server + Electron

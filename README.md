@@ -2,6 +2,7 @@
 
 简体中文 | [English](README.en.md)
 
+[![CI](https://github.com/Y2ggg/diff-compare/actions/workflows/ci.yml/badge.svg)](https://github.com/Y2ggg/diff-compare/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS arm64](https://img.shields.io/badge/platform-macOS%20arm64-lightgrey)](#立即体验)
 [![Tests: 200 unit + 15 E2E](https://img.shields.io/badge/tests-200%20unit%20%2B%2015%20E2E-brightgreen)](#测试与验证)
@@ -29,7 +30,7 @@
 
 ### 方式一：下载预构建应用（推荐）
 
-前往 **[GitHub Releases](../../releases/latest)** 下载最新的 macOS arm64 安装包：
+前往 **[GitHub Releases](https://github.com/Y2ggg/diff-compare/releases/latest)** 下载最新的 macOS arm64 安装包：
 
 - `DiffCompare-<version>-macOS-arm64.dmg`：挂载后把 DiffCompare 拖进「应用程序」；
 - `DiffCompare-<version>-macOS-arm64.zip`：用 Finder 双击解压（或 `ditto -x -k <zip> <dir>`）后直接双击 `DiffCompare.app`；不建议用命令行 `unzip`，它可能丢失扩展属性导致签名校验失败；

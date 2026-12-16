@@ -5,6 +5,23 @@
   "description": "DiffCompare — 专注文本对比的轻量桌面工具",
   "author": "DiffCompare contributors",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Y2ggg/diff-compare.git"
+  },
+  "homepage": "https://github.com/Y2ggg/diff-compare#readme",
+  "bugs": {
+    "url": "https://github.com/Y2ggg/diff-compare/issues"
+  },
+  "keywords": [
+    "diff",
+    "text-compare",
+    "electron",
+    "macos",
+    "developer-tools",
+    "typescript",
+    "react"
+  ],
   "type": "module",
   "main": "dist-electron/main.cjs",
   "scripts": {
@@ -49,13 +66,5 @@
   },
   "engines": {
     "node": ">=22.12"
-  },
-  "keywords": [
-    "diff",
-    "text-compare",
-    "electron",
-    "macos",
-    "developer-tools",
-    "beyond-compare"
-  ]
+  }
 }

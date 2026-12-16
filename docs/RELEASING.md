@@ -12,27 +12,22 @@ Recommended settings when making the repository public:
 - **Features**: Issues on; enable **Private vulnerability reporting** under *Settings → Security* so [SECURITY.md](../SECURITY.md) works; Discussions optional.
 - **Social preview**: upload `docs/screenshots/workspace-dark.png` (or a 1280×640 crop).
 - **Releases**: use GitHub Releases for binaries. `release/` is git-ignored and should not be committed.
-- Add the CI badge and release links to `README.md` once the repository URL is known (see [Repository metadata](#repository-metadata)).
+- CI badge and release links in `README.md` / `README.en.md` point at `https://github.com/Y2ggg/diff-compare` (see [Repository metadata](#repository-metadata)).
 - If this is a fork or a renamed project, change `name`, `APP_NAME`, `APP_BUNDLE_ID` and the app icon before publishing (see [Renaming](#renaming)).
 
 ### Repository metadata
 
-Fill these in `package.json` after creating the remote:
+The current repository is **https://github.com/Y2ggg/diff-compare**; `package.json` already contains:
 
 ```json
 {
-  "repository": { "type": "git", "url": "https://github.com/<owner>/<repo>.git" },
-  "homepage": "https://github.com/<owner>/<repo>#readme",
-  "bugs": { "url": "https://github.com/<owner>/<repo>/issues" }
+  "repository": { "type": "git", "url": "https://github.com/Y2ggg/diff-compare.git" },
+  "homepage": "https://github.com/Y2ggg/diff-compare#readme",
+  "bugs": { "url": "https://github.com/Y2ggg/diff-compare/issues" }
 }
 ```
 
-Then update:
-
-- `README.md`: the Releases link (currently relative `../../releases/latest`), CI badge.
-- `CHANGELOG.md`: version compare links if desired.
-- `CONTRIBUTING.md`: clone URL placeholder.
-- GitHub **About** panel: description, topics, releases link, README.
+If you rename or move the project, update `package.json`, the CI/release links in `README.md` / `README.en.md`, the clone URL in `CONTRIBUTING.md`, and the GitHub **About** panel (description, topics, releases link, README).
 
 ## Versioning
 
