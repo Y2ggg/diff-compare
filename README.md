@@ -3,11 +3,14 @@
 简体中文 | [English](README.en.md)
 
 [![CI](https://github.com/Y2ggg/diff-compare/actions/workflows/ci.yml/badge.svg)](https://github.com/Y2ggg/diff-compare/actions/workflows/ci.yml)
+[![Website](https://img.shields.io/badge/website-y2ggg.github.io%2Fdiff--compare-7aa2f7)](https://y2ggg.github.io/diff-compare/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS arm64](https://img.shields.io/badge/platform-macOS%20arm64-lightgrey)](#立即体验)
 [![Tests: 200 unit + 15 E2E](https://img.shields.io/badge/tests-200%20unit%20%2B%2015%20E2E-brightgreen)](#测试与验证)
 
 > 让每一处差异，清晰可见。
+
+项目官网：[y2ggg.github.io/diff-compare](https://y2ggg.github.io/diff-compare/)（[关于](https://y2ggg.github.io/diff-compare/about.html)）
 
 **DiffCompare** 是一款受 Beyond Compare 启发的轻量文本对比桌面工具（独立开源项目，非官方关联，见[声明](#声明)）。它只专注一件事——把两份文本的差异看清楚、改顺手、存回去。
 
@@ -203,16 +206,17 @@ diff-compare/
 │   ├── platform.ts         # 平台门面：Electron bridge + 浏览器回退
 │   ├── assets/             # 品牌标识
 │   └── main.tsx            # 渲染入口
-├── scripts/                # 构建、开发、启动、打包脚本
+├── scripts/                # 构建、开发、启动、打包与官网组装脚本
 ├── tests/
 │   ├── fixtures/           # 单元测试夹具（examples/ 中的演示对）
 │   ├── unit/               # Vitest：diff、报告、编码、行编辑辅助
 │   └── e2e/                # Playwright + Electron 端到端测试
 ├── docs/                   # 设计说明、发布指南、截图
+├── site/                   # GitHub Pages 官网（首页、关于页、样式、本地字体与品牌资源）
 ├── examples/               # 演示与测试用文本（非应用内功能）
 ├── build/                  # 应用图标资源
 ├── licenses/               # 第三方许可全文
-└── .github/                # CI、Issue/PR 模板
+└── .github/                # CI、GitHub Pages 部署、Issue/PR 模板
 ```
 
 ### 差异视图
@@ -265,7 +269,7 @@ npm run build         # 构建渲染层与 Electron 产物
 npm run package       # 打包 macOS .app + zip + dmg + SHA256SUMS
 ```
 
-CI（`.github/workflows/ci.yml`）会在 Ubuntu 上运行 typecheck、单元测试与构建，并在 macOS runner 上运行 Electron E2E 测试；E2E 截图会作为构建产物上传。
+CI（`.github/workflows/ci.yml`）会在 Ubuntu 上运行 typecheck、单元测试、构建与 `npm run site:build`，并在 macOS runner 上运行 Electron E2E 测试；E2E 截图会作为构建产物上传。官网由 `.github/workflows/pages.yml` 在 `main` 上构建并发布到 GitHub Pages。
 
 - **单元测试 200 项全绿**：diff 行对齐、内联高亮、忽略选项、EOF 换行、块复制合并与收敛、随机不变量 fuzz、Unified Diff 回放验证、HTML 转义与结构、编码检测 / 回写，以及行拆分 / 合并 / 光标 / ghost 行（18 项）。引擎测试额外与 GNU `diff -U3` 对 400 组随机输入做了逐字节 hunk 对照。
 - **E2E 15 项全绿**：空白首页与首次启动无历史、自定义窗口按钮与标题栏同行、深浅主题、1440×900 / 1180×760 响应式、固定双栏与长行独立横向滚动 + 固定行号 + 纵向同步 + 行高对齐、导航与合并、撤销重做（按钮与快捷键）、忽略选项、仅显示差异与折叠展开、双栏搜索、**直接实时编辑**（逐字输入、匹配后差异块实时合并、标题栏撤销、脏状态与未保存确认）、粘贴实时编辑、回车拆行 / 退格合并、ghost 空行与末尾换行编辑、GBK + CRLF 原地保存、`⌘S` 批量另存为、EOF 换行、HTML / patch 导出、原生打开对话框、最近记录与清空、拖拽两文件、单侧等待与交换、`?` 帮助、Alt 方向键、原生菜单与菜单命令、**全屏精简标题栏**（无按钮组 / icon / 软件名、操作可用、显式退出与 `Esc` 退出）、二进制文件错误提示。
@@ -282,7 +286,17 @@ CI（`.github/workflows/ci.yml`）会在 Ubuntu 上运行 typecheck、单元测�
 - 「仅显示差异」模式下点击文本会自动退出该模式后再编辑，以保证正在编辑的行不会因变成相同内容而消失。
 - 预构建产物与自动化测试以 **macOS arm64** 为准；Windows / Linux 未经验证。自定义窗口按钮与全屏交互按 macOS 设计，其他平台仅提供基础最大化等行为。
 - 应用使用 ad-hoc 签名（打包脚本在生成 `.app` 后重新签名），未使用 Apple Developer 证书签名 / 公证；对外分发前建议按 [docs/RELEASING.md](docs/RELEASING.md) 完成签名与公证。
-- 打包产物 `release/`、构建产物 `dist/` 与 `dist-electron/` 不纳入版本库；请通过 Releases 分发二进制。
+- 打包产物 `release/`、构建产物 `dist/` 与 `dist-electron/`、官网构建输出 `_site/` 不纳入版本库；请通过 Releases 分发二进制。
+
+## 项目官网
+
+项目官网是 `site/` 下不依赖框架的静态站点，通过 GitHub Pages 发布：
+
+- 首页：<https://y2ggg.github.io/diff-compare/>
+- 关于页：<https://y2ggg.github.io/diff-compare/about.html>
+- 本地预览：`npm run site:preview`（组装 `_site/` 后默认在 <http://localhost:4173/> 提供服务）
+
+官网截图在构建时由 `scripts/build-site.mjs` 从 `docs/screenshots/` 并入，不在 `site/` 中重复保存；页面文案中的版本号、直接下载链接与测试数量随版本更新。部署、截图流转与发布维护见 [docs/RELEASING.md](docs/RELEASING.md#website-github-pages)。
 
 ## 参与贡献与文档
 
@@ -290,7 +304,7 @@ CI（`.github/workflows/ci.yml`）会在 Ubuntu 上运行 typecheck、单元测�
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — 开发环境、测试、代码约定与 PR 流程
 - [docs/DESIGN.md](docs/DESIGN.md) — 产品与工程设计（diff 模型、双栏布局、直接实时编辑、窗口与全屏、权衡）
-- [docs/RELEASING.md](docs/RELEASING.md) — 版本发布、打包、签名与仓库设置
+- [docs/RELEASING.md](docs/RELEASING.md) — 版本发布、打包、签名、官网与仓库设置
 - [SECURITY.md](SECURITY.md) — 安全问题报告方式
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — 社区行为准则
 - [CHANGELOG.md](CHANGELOG.md) — 版本变更记录

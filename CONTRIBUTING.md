@@ -33,6 +33,8 @@ Other commands:
 | --- | --- |
 | `npm run dev` | Vite + Electron with hot reload for the renderer (default port 5299; override with `DIFFCOMPARE_DEV_PORT`) |
 | `npm run dev:web` | Run the renderer in a normal browser (native dialogs are replaced by file inputs/downloads) |
+| `npm run site:build` | Assemble the GitHub Pages website into `_site/`, staging screenshots from `docs/screenshots/` |
+| `npm run site:preview` | Assemble the website and serve it locally at `http://localhost:4173/` |
 | `npm run build` | Build the renderer (`dist/`) and Electron bundles (`dist-electron/`) |
 | `npm run start` | Build, then launch Electron in production mode |
 | `npm run typecheck` | `tsc --noEmit` |
@@ -49,12 +51,15 @@ Other commands:
 | `src/ui/` | React UI, state, hooks and styles. |
 | `src/platform.ts` | Renderer-facing platform facade (Electron bridge + browser fallback). |
 | `electron/` | Main process, preload bridge, native menus, shortcuts, encoding helpers. |
-| `scripts/` | Build, dev, start and packaging scripts. |
+| `scripts/` | Build, dev, start, packaging and website assembly scripts. |
+| `site/` | Static GitHub Pages website: home, About page, styles, scripts and local fonts. |
 | `tests/unit/` | Vitest unit tests. |
 | `tests/e2e/` | Playwright + Electron end-to-end suite (`run.mjs`) and fixtures. |
 | `docs/` | Design notes, releasing guide and screenshots. |
 
 See [`docs/DESIGN.md`](docs/DESIGN.md) for the product/engineering design and [`docs/RELEASING.md`](docs/RELEASING.md) for release steps.
+
+The website is plain HTML/CSS/JS under `site/`. Use `npm run site:preview` to check a change, and keep the duplicated header/footer markup in `index.html` and `about.html` in sync. The Pages workflow and release-facing website updates are covered in [`docs/RELEASING.md`](docs/RELEASING.md#website-github-pages).
 
 ## Engineering guidelines
 
@@ -77,6 +82,7 @@ Before opening a pull request, run:
 npm run typecheck
 npm test
 npm run build
+npm run site:build   # for website changes (or use npm run site:preview)
 npm run test:e2e   # macOS; launches a real Electron window
 ```
 

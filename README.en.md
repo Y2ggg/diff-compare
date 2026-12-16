@@ -3,6 +3,7 @@
 [简体中文](README.md) | English
 
 [![CI](https://github.com/Y2ggg/diff-compare/actions/workflows/ci.yml/badge.svg)](https://github.com/Y2ggg/diff-compare/actions/workflows/ci.yml)
+[![Website](https://img.shields.io/badge/website-y2ggg.github.io%2Fdiff--compare-7aa2f7)](https://y2ggg.github.io/diff-compare/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS arm64](https://img.shields.io/badge/platform-macOS%20arm64-lightgrey)](#download)
 [![Tests: 200 unit + 15 E2E](https://img.shields.io/badge/tests-200%20unit%20%2B%2015%20E2E-brightgreen)](#testing)
@@ -12,6 +13,8 @@
 **DiffCompare** is a focused, native-feeling text comparison desktop app for macOS, inspired by tools like Beyond Compare. It does one thing well: open two texts, make their differences easy to read, let you update or merge them right where you see them, and write the result back without surprises.
 
 > DiffCompare is an independent open-source project and is not affiliated with Scooter Software. See the [trademark note](README.md#声明).
+
+**Website:** [y2ggg.github.io/diff-compare](https://y2ggg.github.io/diff-compare/) · [About](https://y2ggg.github.io/diff-compare/about.html)
 
 ![DiffCompare workspace (dark)](docs/screenshots/workspace-dark.png)
 
@@ -135,11 +138,12 @@ src/ui/          React UI, state, hooks, components, directly editable dual-pane
 src/shared/      Shared contracts and model types (renderer ↔ preload ↔ main)
 src/platform.ts  Renderer platform facade (Electron bridge + browser fallback)
 src/styles/      Design tokens and global base styles
-scripts/         Build, dev, start and packaging scripts
+scripts/         Build, dev, start, packaging and website assembly scripts
 tests/unit/      Vitest unit tests (diff engine, reports, encoding, line-edit helpers)
 tests/fixtures/  Shared unit-test fixtures (the demo pair from examples/)
 tests/e2e/       Playwright + Electron end-to-end suite and fixtures
 docs/            Design notes, release guide and generated screenshots
+site/            Static GitHub Pages website (home, about, local fonts and brand assets)
 examples/        Demo texts for screenshots, CLI examples and tests (not an in-app feature)
 build/           App icon assets
 licenses/        Third-party license texts
@@ -166,21 +170,31 @@ npm run build
 npm run package
 ```
 
-CI (`.github/workflows/ci.yml`) runs typecheck, unit tests and build on Ubuntu, and the Electron E2E suite on a macOS runner (screenshots uploaded as artifacts). E2E tests require a macOS session capable of opening Electron windows; set `E2E_SKIP_BUILD=1` to reuse a build or `E2E_GREP=...` to run a subset.
+CI (`.github/workflows/ci.yml`) runs typecheck, unit tests, the build and `npm run site:build` on Ubuntu, and the Electron E2E suite on a macOS runner (screenshots uploaded as artifacts). The website is built and deployed to GitHub Pages from `main` by `.github/workflows/pages.yml`. E2E tests require a macOS session capable of opening Electron windows; set `E2E_SKIP_BUILD=1` to reuse a build or `E2E_GREP=...` to run a subset.
 
 Coverage includes: diff alignment and inline tokenization, randomized invariants, copy convergence, Unified Diff round-trips, HTML escaping, encoding round-trips, and 18 live-edit helper cases (line splits, multiline/CRLF paste, ghost lines, caret mapping, Backspace/Delete joins); blank welcome screen and clean first run, custom window controls sharing the title bar row, themes and responsive layouts, dual-pane geometry with long-line independent horizontal scrolling, sticky gutters, synchronized vertical scroll and matched wrapped heights, navigation, merging, undo/redo (buttons and shortcuts), ignore options, differences-only and gap expansion, dual-pane search, direct live editing (typing, live block merge, titlebar undo, unsaved guards), pasted live panes, line split/merge, ghost/trailing-newline editing, GBK+CRLF save-in-place, batch save-as, EOF newline differences, HTML/patch exports, native open dialogs and menus, recent comparisons and clear-all, drag-and-drop, single-side/swap flow, `?` shortcuts, Alt navigation, the slim fullscreen bar (no controls/brand, working actions, explicit and `Esc` exit), and binary-file rejection. The fullscreen assertions require a desktop session that can focus the window; otherwise only the fullscreen sub-assertions are skipped with a logged note.
+
+## Website
+
+The project website is a static, framework-free site under [`site/`](site), published with GitHub Pages:
+
+- Home: <https://y2ggg.github.io/diff-compare/>
+- About: <https://y2ggg.github.io/diff-compare/about.html>
+- Local preview: `npm run site:preview` (assembles `_site/` and serves <http://localhost:4173/>)
+
+At build time `scripts/build-site.mjs` stages the E2E-owned `docs/screenshots/` into the output, so screenshots are reused rather than duplicated in the repository. Version numbers, direct asset URLs and test counts in the site copy are updated by hand when a release changes them. See [docs/RELEASING.md](docs/RELEASING.md#website-github-pages) for Pages setup and maintenance. The website copy is in Chinese.
 
 ## Contributing and docs
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — development setup, tests, conventions and PR process
 - [docs/DESIGN.md](docs/DESIGN.md) — product and engineering design
-- [docs/RELEASING.md](docs/RELEASING.md) — versioning, packaging, signing, publishing and repository setup
+- [docs/RELEASING.md](docs/RELEASING.md) — versioning, packaging, signing, publishing, the website and repository setup
 - [SECURITY.md](SECURITY.md) — how to report vulnerabilities privately
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community guidelines
 - [CHANGELOG.md](CHANGELOG.md) — release history
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — bundled components and font licenses
 
-The README, UI and most docs are written in Chinese; English contributions to docs are welcome.
+The README, UI, website and most docs are written in Chinese; English contributions to docs are welcome.
 
 ## Known limitations
 

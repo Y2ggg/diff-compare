@@ -18,6 +18,8 @@ DiffCompare is licensed under the [MIT License](LICENSE). It is built with open-
 
 The packaged `.app` also ships Electron's own `LICENSE` and `LICENSES.chromium.html` as required by Electron and Chromium. This file and the `licenses/` directory are copied into `DiffCompare.app/Contents/Resources/` by `npm run package`.
 
+The project website under `site/` also redistributes subset copies of Inter Variable and JetBrains Mono Variable. Their SIL Open Font License 1.1 texts are reproduced in `site/assets/fonts/`.
+
 ## Build and development tools (not redistributed)
 
 The repository also uses the following tools at build / test time. They are not included in the application bundle, but their licenses apply to the development environment. See each package in `node_modules/` for the full text.

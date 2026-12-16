@@ -1,0 +1,1115 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>DiffCompare — 让每一处差异，清晰可见</title>
+    <meta
+      name="description"
+      content="DiffCompare 是一款专注文本对比的 macOS 桌面工具：固定双栏、词级高亮、直接在对比区实时编辑，原编码保存，并可导出 HTML 报告与 Unified Diff。"
+    />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#080b11" />
+    <link rel="canonical" href="https://y2ggg.github.io/diff-compare/" />
+    <link rel="icon" href="./assets/brand-mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DiffCompare" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:title" content="DiffCompare — 让每一处差异，清晰可见" />
+    <meta
+      property="og:description"
+      content="固定双栏、词级高亮、直接在文本上实时修改；保留原编码与换行，导出 HTML 报告与 Unified Diff。一个专注文本对比的 macOS 桌面工具。"
+    />
+    <meta property="og:url" content="https://y2ggg.github.io/diff-compare/" />
+    <meta
+      property="og:image"
+      content="https://y2ggg.github.io/diff-compare/assets/screenshots/workspace-dark.png"
+    />
+    <meta property="og:image:width" content="2880" />
+    <meta property="og:image:height" content="1800" />
+    <meta property="og:image:alt" content="DiffCompare 工作台界面：左右并排的文本与红绿差异高亮" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="DiffCompare — 让每一处差异，清晰可见" />
+    <meta
+      name="twitter:description"
+      content="固定双栏、词级高亮、直接实时编辑、原编码保存与 HTML / Unified Diff 导出。"
+    />
+    <meta
+      name="twitter:image"
+      content="https://y2ggg.github.io/diff-compare/assets/screenshots/workspace-dark.png"
+    />
+
+    <link
+      rel="preload"
+      href="./assets/fonts/inter-latin-var.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="./assets/fonts/jetbrains-mono-latin-var.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <script src="./theme.js"></script>
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./home.css" />
+    <script src="./main.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" hidden>
+      <symbol id="i-github" viewBox="0 0 16 16">
+        <path
+          fill="currentColor"
+          d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+        />
+      </symbol>
+      <symbol
+        id="i-download"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" />
+      </symbol>
+      <symbol
+        id="i-sun"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42" />
+      </symbol>
+      <symbol
+        id="i-moon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" />
+      </symbol>
+      <symbol
+        id="i-check"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="m5 12.5 4.3 4.3L19 7" />
+      </symbol>
+      <symbol
+        id="i-external"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M7 17 17 7M8 7h9v9" />
+      </symbol>
+      <symbol
+        id="i-arrow-right"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M5 12h14m-6-6 6 6-6 6" />
+      </symbol>
+      <symbol
+        id="i-edit"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M4 20h4l10.5-10.5a2.12 2.12 0 0 0-3-3L5 17v3Z" />
+        <path d="m13.5 6.5 4 4" />
+      </symbol>
+      <symbol
+        id="i-save"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M5 3h11l3 3v15H5z" />
+        <path d="M8 3v6h8V3M8 21v-7h8v7" />
+      </symbol>
+      <symbol
+        id="i-columns"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M12 4v16" />
+      </symbol>
+      <symbol
+        id="i-highlight"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="m12 3 1.8 4.4L18 9.2l-4.2 1.8L12 15.4l-1.8-4.4L6 9.2l4.2-1.8L12 3Z" />
+        <path d="m18.5 15 .7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z" />
+      </symbol>
+      <symbol
+        id="i-navigate"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M4 6h16M4 12h10M4 18h7" />
+        <path d="m16 15 3 3-3 3" />
+      </symbol>
+      <symbol
+        id="i-search"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-4-4" />
+      </symbol>
+      <symbol
+        id="i-export"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5" />
+        <path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />
+      </symbol>
+    </svg>
+
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a class="brand" href="./" aria-label="DiffCompare 首页">
+          <img
+            class="brand__mark"
+            src="./assets/brand-mark.svg"
+            width="29"
+            height="29"
+            alt=""
+          />
+          <span class="brand__name">DiffCompare</span>
+        </a>
+        <nav class="primary-nav" aria-label="主导航">
+          <a href="#features">功能</a>
+          <a href="#preview">界面</a>
+          <a href="#about">关于</a>
+          <a href="#download">下载</a>
+        </nav>
+        <div class="header-actions">
+          <a
+            class="header-link header-repo"
+            href="https://github.com/Y2ggg/diff-compare"
+            aria-label="在 GitHub 查看源码"
+          >
+            <svg aria-hidden="true"><use href="#i-github"></use></svg>
+            <span class="header-link__label">GitHub</span>
+          </a>
+          <button
+            class="icon-button theme-toggle"
+            type="button"
+            data-theme-toggle
+            aria-label="切换主题"
+            title="切换主题"
+          >
+            <svg class="theme-icon theme-icon--sun" aria-hidden="true">
+              <use href="#i-sun"></use>
+            </svg>
+            <svg class="theme-icon theme-icon--moon" aria-hidden="true">
+              <use href="#i-moon"></use>
+            </svg>
+          </button>
+          <a class="btn btn--primary btn--sm header-download" href="#download">下载</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-backdrop" aria-hidden="true">
+          <div class="hero-grid"></div>
+          <div class="hero-orb hero-orb--blue"></div>
+          <div class="hero-orb hero-orb--red"></div>
+          <div class="hero-orb hero-orb--green"></div>
+        </div>
+        <div class="container hero__inner">
+          <p class="hero-badge">
+            <span class="hero-badge__dot" aria-hidden="true"></span>
+            <span>v1.2.0</span>
+            <span class="hero-badge__sep" aria-hidden="true">/</span>
+            <span>专注文本对比的 macOS 桌面工具</span>
+          </p>
+          <h1 class="hero-title" id="hero-title">
+            <span class="line">让每一处<span class="gradient-text">差异</span>，</span>
+            <span class="line">清晰可见。</span>
+          </h1>
+          <p class="hero-lead">
+            打开两份文本，逐行对齐、词级高亮、直接修改、实时重算。DiffCompare
+            把文本对比，做成一件顺手的事。
+          </p>
+          <div class="hero-actions">
+            <a
+              class="btn btn--primary btn--lg"
+              href="https://github.com/Y2ggg/diff-compare/releases/latest"
+            >
+              <svg aria-hidden="true"><use href="#i-download"></use></svg>
+              下载 macOS 版
+            </a>
+            <a class="btn btn--ghost btn--lg" href="https://github.com/Y2ggg/diff-compare">
+              <svg aria-hidden="true"><use href="#i-github"></use></svg>
+              查看源码
+            </a>
+          </div>
+          <ul class="hero-meta" aria-label="产品要点">
+            <li><svg aria-hidden="true"><use href="#i-check"></use></svg>macOS arm64</li>
+            <li><svg aria-hidden="true"><use href="#i-check"></use></svg>本地处理 · 无遥测</li>
+            <li><svg aria-hidden="true"><use href="#i-check"></use></svg>MIT 开源</li>
+          </ul>
+
+          <div class="hero-stage">
+            <div class="hero-window">
+              <div class="hero-shot">
+                <img
+                  class="theme-shot theme-shot--dark"
+                  src="./assets/screenshots/workspace-dark.png"
+                  width="2880"
+                  height="1800"
+                  alt="DiffCompare 深色工作台：左右两栏发布说明文本并排显示，差异行以红色和绿色背景、词级高亮标出。"
+                />
+                <img
+                  class="theme-shot theme-shot--light"
+                  src="./assets/screenshots/workspace-light.png"
+                  width="2880"
+                  height="1800"
+                  alt="DiffCompare 浅色工作台：左右两栏发布说明文本并排显示，差异行以红色和绿色背景、词级高亮标出。"
+                />
+              </div>
+            </div>
+            <div class="hero-float hero-float--edit" aria-hidden="true">
+              <span class="hero-float__icon"><svg><use href="#i-edit"></use></svg></span>
+              <div>
+                <strong>每一行都能直接编辑</strong>
+                <span>输入即重算，无需「应用」</span>
+              </div>
+            </div>
+            <div class="hero-float hero-float--save" aria-hidden="true">
+              <span class="hero-float__icon"><svg><use href="#i-save"></use></svg></span>
+              <div>
+                <strong>编码原样保留</strong>
+                <span>UTF-8 · GBK · UTF-16 · CRLF</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="proof" aria-label="项目数据">
+        <div class="container">
+          <ul class="proof-grid">
+            <li class="proof-item">
+              <span class="proof-value">200 + 15</span>
+              <span class="proof-label">项自动化测试：单元测试 + Electron 端到端测试</span>
+            </li>
+            <li class="proof-item">
+              <span class="proof-value">0</span>
+              <span class="proof-label">运行时网络请求，不收集遥测</span>
+            </li>
+            <li class="proof-item">
+              <span class="proof-value proof-value--small">UTF-8 · GBK · UTF-16</span>
+              <span class="proof-label">自动识别并保留原始编码与换行</span>
+            </li>
+            <li class="proof-item">
+              <span class="proof-value">MIT</span>
+              <span class="proof-label">开源许可，可自由修改与分发</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section" id="features" aria-labelledby="features-title">
+        <div class="container">
+          <header class="section-head">
+            <p class="eyebrow">为什么是 DiffCompare</p>
+            <h2 class="section-title" id="features-title">
+              不只是指出不同，<br />还让你当场改完。
+            </h2>
+            <p class="section-lead">
+              对比只是开始。DiffCompare
+              把阅读、编辑、合并、保存和导出放进同一个工作区，让改动发生在你看见差异的地方。
+            </p>
+          </header>
+
+          <div class="bento">
+            <article class="feature-card feature-card--span-7 feature-card--blue">
+              <div class="feature-card__top">
+                <span class="feature-card__icon" aria-hidden="true">
+                  <svg><use href="#i-edit"></use></svg>
+                </span>
+                <p class="feature-card__kicker">直接编辑 · 实时对比</p>
+              </div>
+              <div class="feature-card__copy">
+                <h3>每一行文本，都是输入框。</h3>
+                <p>
+                  点击任意一行，直接输入或粘贴。差异块、词级高亮、统计和导航在按键落下时立刻重算——没有编辑按钮，也没有「应用」这一步。
+                </p>
+                <ul class="feature-chips" aria-label="直接编辑的细节">
+                  <li>Enter 拆行</li>
+                  <li>Backspace 合并</li>
+                  <li>实时重算</li>
+                </ul>
+              </div>
+              <div class="feature-card__visual">
+                <div class="code-window" aria-hidden="true">
+                  <div class="code-window__bar">
+                    <span class="code-window__dots"><i></i><i></i><i></i></span>
+                    <span>release-notes-v2.5.md</span>
+                    <span class="code-window__badge">未保存</span>
+                  </div>
+                  <div class="code-rows">
+                    <div class="code-row code-row--del">
+                      <span class="code-row__ln">11</span>
+                      <span class="code-row__text"
+                        >- 优化首次启动速度，冷启动时间缩短 <mark>38%</mark></span
+                      >
+                    </div>
+                    <div class="code-row code-row--add">
+                      <span class="code-row__ln">11</span>
+                      <span class="code-row__text"
+                        >- 优化首次启动速度，冷启动时间缩短 <mark>52%</mark
+                        ><span class="caret"></span></span
+                      >
+                    </div>
+                    <div class="code-row code-row--add">
+                      <span class="code-row__ln">12</span>
+                      <span class="code-row__text">- 新增可自定义的「今日视图」卡片</span>
+                    </div>
+                    <div class="code-row code-row--del">
+                      <span class="code-row__ln">14</span>
+                      <span class="code-row__text">- 修复<mark>分屏</mark>模式下拖拽文件失败的问题</span>
+                    </div>
+                  </div>
+                  <div class="code-window__status">3 处差异 · 实时重算</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="feature-card feature-card--span-5 feature-card--green">
+              <div class="feature-card__top">
+                <span class="feature-card__icon" aria-hidden="true">
+                  <svg><use href="#i-columns"></use></svg>
+                </span>
+                <p class="feature-card__kicker">固定双栏</p>
+              </div>
+              <div class="feature-card__copy">
+                <h3>两栏始终都在。</h3>
+                <p>
+                  无论自动换行与否，左右窗格各占一半。长行不折行时各自横向滚动、行号固定；纵向滚动始终保持同步。
+                </p>
+                <ul class="feature-chips" aria-label="双栏视图的细节">
+                  <li>纵向同步</li>
+                  <li>横向独立</li>
+                  <li>固定行号</li>
+                </ul>
+              </div>
+              <div class="feature-card__visual">
+                <div class="dual-visual" aria-hidden="true">
+                  <div class="dual-pane">
+                    <div class="dual-pane__head">v2.4.md <span>左侧</span></div>
+                    <div class="dual-line">19 · 同步队列支持断点续传</div>
+                    <div class="dual-line dual-line--long">20 · 很长的一行内容…</div>
+                    <div class="dual-line">21 · 修复弱网环境下的重试问题</div>
+                    <div class="dual-scrollbar"></div>
+                  </div>
+                  <div class="dual-pane dual-pane--right">
+                    <div class="dual-pane__head">v2.5.md <span>右侧</span></div>
+                    <div class="dual-line">19 · 同步队列支持断点续传</div>
+                    <div class="dual-line dual-line--long">20 · 很长的一行内容…</div>
+                    <div class="dual-line">21 · 修复弱网环境下的重试问题</div>
+                    <div class="dual-scrollbar"></div>
+                  </div>
+                  <span class="dual-badge">↕</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="feature-card feature-card--span-4 feature-card--amber">
+              <div class="feature-card__top">
+                <span class="feature-card__icon" aria-hidden="true">
+                  <svg><use href="#i-highlight"></use></svg>
+                </span>
+                <p class="feature-card__kicker">词级高亮</p>
+              </div>
+              <div class="feature-card__copy">
+                <h3>看清楚，到底是哪几个字变了。</h3>
+                <p>
+                  修改行成对对齐，英文按词（支持 camelCase 拆分），中文按字高亮。新增、删除、修改与末尾换行差异各有明确颜色。
+                </p>
+              </div>
+              <div class="feature-card__visual">
+                <div class="token-visual" aria-hidden="true">
+                  <div class="token-row token-row--del">
+                    <span class="token-sign">−</span>
+                    <span>冷启动时间缩短 <mark>38%</mark></span>
+                  </div>
+                  <div class="token-row token-row--add">
+                    <span class="token-sign">+</span>
+                    <span>冷启动时间缩短 <mark>52%</mark></span>
+                  </div>
+                  <div class="token-row token-row--plain">
+                    <span class="token-sign">·</span>
+                    <span
+                      ><span class="word-chip">HTTP</span
+                      ><span class="word-chip">Server</span> 连接复用</span
+                    >
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="feature-card feature-card--span-4 feature-card--blue">
+              <div class="feature-card__top">
+                <span class="feature-card__icon" aria-hidden="true">
+                  <svg><use href="#i-navigate"></use></svg>
+                </span>
+                <p class="feature-card__kicker">长文档导航</p>
+              </div>
+              <div class="feature-card__copy">
+                <h3>有导航，长文也不迷路。</h3>
+                <p>
+                  上一处 / 下一处、概览条、可展开的差异列表。开启「仅显示差异」后，相同区段折叠成占位，点到哪里展开哪里。
+                </p>
+              </div>
+              <div class="feature-card__visual">
+                <div class="nav-visual" aria-hidden="true">
+                  <div class="nav-visual__bar">
+                    <span class="nav-counter">1 / 10</span>
+                    <span class="nav-arrows">‹ ›</span>
+                    <span class="nav-chip">差异列表</span>
+                  </div>
+                  <div class="nav-visual__body">
+                    <div class="nav-rail">
+                      <span class="nav-tick nav-tick--1"></span>
+                      <span class="nav-tick nav-tick--add nav-tick--2"></span>
+                      <span class="nav-tick nav-tick--3"></span>
+                      <span class="nav-tick nav-tick--add nav-tick--4"></span>
+                      <span class="nav-tick nav-tick--5"></span>
+                      <span class="nav-tick nav-tick--add nav-tick--6"></span>
+                      <span class="nav-viewport"></span>
+                    </div>
+                    <div class="nav-items">
+                      <div class="nav-item nav-item--active">
+                        <span class="nav-tag nav-tag--change">修改</span>
+                        <span class="nav-item__text">发布日期</span>
+                      </div>
+                      <div class="nav-item">
+                        <span class="nav-tag nav-tag--add">新增</span>
+                        <span class="nav-item__text">今日视图卡片</span>
+                      </div>
+                      <div class="nav-item">
+                        <span class="nav-tag nav-tag--del">删除</span>
+                        <span class="nav-item__text">旧版大纲入口</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="feature-card feature-card--span-4 feature-card--red">
+              <div class="feature-card__top">
+                <span class="feature-card__icon" aria-hidden="true">
+                  <svg><use href="#i-search"></use></svg>
+                </span>
+                <p class="feature-card__kicker">双栏搜索</p>
+              </div>
+              <div class="feature-card__copy">
+                <h3>一次查找，两侧命中。</h3>
+                <p>
+                  ⌘F 同时搜索左右两栏，命中叠加在差异高亮上；跳进被折叠的相同区段时会自动展开。
+                </p>
+              </div>
+              <div class="feature-card__visual">
+                <div class="search-visual" aria-hidden="true">
+                  <div class="search-box">
+                    <svg><use href="#i-search"></use></svg>
+                    <span class="search-query">问题修复</span>
+                    <span class="search-count">2 / 2</span>
+                    <span class="search-opt">Aa</span>
+                  </div>
+                  <div class="search-hits">
+                    <div class="search-hit search-hit--del">## <mark>问题</mark>修复</div>
+                    <div class="search-hit search-hit--add">## <mark>问题</mark>修复</div>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="feature-card feature-card--span-5 feature-card--green">
+              <div class="feature-card__top">
+                <span class="feature-card__icon" aria-hidden="true">
+                  <svg><use href="#i-save"></use></svg>
+                </span>
+                <p class="feature-card__kicker">合并 · 撤销 · 保存</p>
+              </div>
+              <div class="feature-card__copy">
+                <h3>改完，原样存回去。</h3>
+                <p>
+                  把当前差异块复制到任一侧，合并与编辑都能撤销。保存时保留原文件的编码、BOM
+                  与换行；有未保存修改时先确认。
+                </p>
+              </div>
+              <div class="feature-card__visual">
+                <div class="save-visual" aria-hidden="true">
+                  <div class="merge-row">
+                    <span class="merge-button">← 复制到左侧</span>
+                    <span class="merge-button merge-button--primary">复制到右侧 →</span>
+                  </div>
+                  <div class="encoding-cloud">
+                    <span>UTF-8</span>
+                    <span>UTF-16</span>
+                    <span>GBK / GB18030</span>
+                    <span>Big5</span>
+                    <span>CRLF</span>
+                    <span>LF</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="feature-card feature-card--span-7 feature-card--green">
+              <div class="feature-card__top">
+                <span class="feature-card__icon" aria-hidden="true">
+                  <svg><use href="#i-export"></use></svg>
+                </span>
+                <p class="feature-card__kicker">导出</p>
+              </div>
+              <div class="feature-card__copy">
+                <h3>把结论带出应用。</h3>
+                <p>
+                  一键导出单文件 HTML 对比报告（可离线打开、打印），或标准 Unified Diff 补丁交给
+                  git apply / patch。
+                </p>
+              </div>
+              <div class="feature-card__visual">
+                <div class="export-visual" aria-hidden="true">
+                  <div class="export-file">
+                    <span class="export-file__type">HTML</span>
+                    <span class="export-file__name">diff-report.html</span>
+                    <span class="export-file__note">自包含 · 无脚本 · 可打印</span>
+                  </div>
+                  <div class="export-file">
+                    <span class="export-file__type export-file__type--patch">.patch</span>
+                    <span class="export-file__name">changes.patch</span>
+                    <span class="export-file__note">git apply / patch 可用</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <ul class="minor-features" aria-label="更多功能细节">
+            <li><svg aria-hidden="true"><use href="#i-check"></use></svg>自动换行开关</li>
+            <li><svg aria-hidden="true"><use href="#i-check"></use></svg>忽略大小写 / 空白</li>
+            <li><svg aria-hidden="true"><use href="#i-check"></use></svg>仅显示差异</li>
+            <li><svg aria-hidden="true"><use href="#i-check"></use></svg>深浅主题</li>
+            <li><svg aria-hidden="true"><use href="#i-check"></use></svg>代码字号缩放</li>
+            <li><svg aria-hidden="true"><use href="#i-check"></use></svg>最近对比</li>
+            <li><svg aria-hidden="true"><use href="#i-check"></use></svg>拖放打开</li>
+            <li><svg aria-hidden="true"><use href="#i-check"></use></svg>命令行文件参数</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="shortcut-band" aria-labelledby="shortcut-title">
+        <div class="container shortcut-band__inner">
+          <div>
+            <p class="eyebrow">键盘流</p>
+            <h2 id="shortcut-title">手，不必离开键盘。</h2>
+            <p>
+              常用操作都有快捷键。按 <kbd>?</kbd> 可随时打开完整面板；在文本框内，原生撤销、复制与粘贴仍然可用。
+            </p>
+          </div>
+          <ul class="shortcut-grid" aria-label="常用快捷键">
+            <li><span>双栏搜索</span><kbd>⌘ F</kbd></li>
+            <li><span>下一处差异</span><kbd>⌥ ↓</kbd></li>
+            <li><span>复制到右侧</span><kbd>⌘ ⌥ →</kbd></li>
+            <li><span>差异列表</span><kbd>⌘ B</kbd></li>
+            <li><span>仅显示差异</span><kbd>⌘ ⇧ D</kbd></li>
+            <li><span>保存全部</span><kbd>⌘ S</kbd></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section section--alt section--preview" id="preview" aria-labelledby="preview-title">
+        <div class="container">
+          <header class="section-head">
+            <p class="eyebrow">界面巡览</p>
+            <h2 class="section-title" id="preview-title">
+              放大看，每一处都为长文本而生。
+            </h2>
+            <p class="section-lead">
+              不是把功能堆在屏幕上，而是让打开、阅读、修改、保存的每一步都少一点摩擦。
+            </p>
+          </header>
+
+          <div class="showcase" data-tabs>
+            <div class="tablist" role="tablist" aria-label="界面预览">
+              <button
+                class="tab is-active"
+                id="tab-edit"
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-controls="panel-edit"
+                tabindex="0"
+              >
+                实时编辑
+              </button>
+              <button
+                class="tab"
+                id="tab-panes"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-panes"
+                tabindex="-1"
+              >
+                固定双栏
+              </button>
+              <button
+                class="tab"
+                id="tab-diff"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-diff"
+                tabindex="-1"
+              >
+                仅显示差异
+              </button>
+              <button
+                class="tab"
+                id="tab-nav"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-nav"
+                tabindex="-1"
+              >
+                差异导航
+              </button>
+              <button
+                class="tab"
+                id="tab-search"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-search"
+                tabindex="-1"
+              >
+                双栏搜索
+              </button>
+            </div>
+
+            <div class="showcase-panels">
+              <article
+                class="tab-panel is-active"
+                id="panel-edit"
+                role="tabpanel"
+                aria-labelledby="tab-edit"
+                tabindex="0"
+              >
+                <figure class="tab-figure">
+                  <img
+                    src="./assets/screenshots/live-edit.png"
+                    width="2374"
+                    height="1510"
+                    loading="eager"
+                    decoding="async"
+                    alt="DiffCompare 实时编辑界面：左侧文本中的日期被直接修改，右侧差异与词级高亮同步更新。"
+                  />
+                </figure>
+                <div class="tab-copy">
+                  <p class="tab-kicker">01 · 直接编辑</p>
+                  <h3>改一行，差异立刻跟着变。</h3>
+                  <p>
+                    每一行文本都是可编辑控件：有光标、有选区、支持粘贴与输入法，也有完整的词级高亮和搜索命中。回车拆行、行首退格合并，末尾空行也能自然编辑。
+                  </p>
+                  <ul class="tab-bullets">
+                    <li>编辑时继续显示行对齐与词级高亮</li>
+                    <li>合并、撤销与保存都被保留</li>
+                    <li>「仅显示差异」下点击文本自动切回完整视图</li>
+                  </ul>
+                </div>
+              </article>
+
+              <article
+                class="tab-panel"
+                id="panel-panes"
+                role="tabpanel"
+                aria-labelledby="tab-panes"
+                tabindex="0"
+                hidden
+              >
+                <figure class="tab-figure">
+                  <img
+                    src="./assets/screenshots/dual-panes-nowrap.png"
+                    width="2360"
+                    height="1520"
+                    loading="lazy"
+                    decoding="async"
+                    alt="DiffCompare 关闭自动换行时的双栏界面：长行在左右窗格各自横向滚动，行号固定在左侧。"
+                  />
+                </figure>
+                <div class="tab-copy">
+                  <p class="tab-kicker">02 · 长行与滚动</p>
+                  <h3>长行再长，也挤不走另一栏。</h3>
+                  <p>
+                    自动换行开启时，左右同行保持相同高度；关闭后，每个窗格独立横向滚动，行号固定在左侧。滚动任意一侧，另一侧都同步跟上。
+                  </p>
+                  <ul class="tab-bullets">
+                    <li>左右窗格固定并排，各占一半宽度</li>
+                    <li>纵向滚动双向同步，行始终对齐</li>
+                    <li>长行不折行时，横向滚动互不干扰</li>
+                  </ul>
+                </div>
+              </article>
+
+              <article
+                class="tab-panel"
+                id="panel-diff"
+                role="tabpanel"
+                aria-labelledby="tab-diff"
+                tabindex="0"
+                hidden
+              >
+                <figure class="tab-figure">
+                  <img
+                    src="./assets/screenshots/diff-only.png"
+                    width="2374"
+                    height="1510"
+                    loading="lazy"
+                    decoding="async"
+                    alt="DiffCompare 仅显示差异模式：相同的文本行被折叠为可展开的占位，画面只留下差异块。"
+                  />
+                </figure>
+                <div class="tab-copy">
+                  <p class="tab-kicker">03 · 只看变化</p>
+                  <h3>只留下差异，其余按需展开。</h3>
+                  <p>
+                    相同的行被折叠成紧凑占位，差异块连续排布。搜索跳转到折叠区或点击占位时，该区段会就地展开，真实行号保持不变。
+                  </p>
+                  <ul class="tab-bullets">
+                    <li>相同内容不会干扰视线</li>
+                    <li>差异块一眼数清</li>
+                    <li>折叠与展开不影响真实行号</li>
+                  </ul>
+                </div>
+              </article>
+
+              <article
+                class="tab-panel"
+                id="panel-nav"
+                role="tabpanel"
+                aria-labelledby="tab-nav"
+                tabindex="0"
+                hidden
+              >
+                <figure class="tab-figure">
+                  <img
+                    src="./assets/screenshots/workspace-sidebar.png"
+                    width="2880"
+                    height="1800"
+                    loading="lazy"
+                    decoding="async"
+                    alt="DiffCompare 差异导航界面：右侧展开差异列表，按新增、修改、删除分组显示每个差异块。"
+                  />
+                </figure>
+                <div class="tab-copy">
+                  <p class="tab-kicker">04 · 长文档</p>
+                  <h3>像目录一样，直接跳到下一处。</h3>
+                  <p>
+                    工具栏的差异计数与前后跳转、右侧概览条、可展开的差异导航共同覆盖长文档。导航默认收起，把宽度留给文本，需要时一键展开。
+                  </p>
+                  <ul class="tab-bullets">
+                    <li>新增 / 修改 / 删除分组</li>
+                    <li>当前块与快捷键同步</li>
+                    <li>⌘B 随时开关差异列表</li>
+                  </ul>
+                </div>
+              </article>
+
+              <article
+                class="tab-panel"
+                id="panel-search"
+                role="tabpanel"
+                aria-labelledby="tab-search"
+                tabindex="0"
+                hidden
+              >
+                <figure class="tab-figure">
+                  <img
+                    src="./assets/screenshots/search.png"
+                    width="2374"
+                    height="1510"
+                    loading="lazy"
+                    decoding="async"
+                    alt="DiffCompare 双栏搜索界面：搜索框中输入问题修复，左右两栏同时高亮命中位置。"
+                  />
+                </figure>
+                <div class="tab-copy">
+                  <p class="tab-kicker">05 · 查找</p>
+                  <h3>一次查找，两侧同时命中。</h3>
+                  <p>
+                    ⌘F 打开双栏搜索，按词查找左右文档。命中会叠加在差异高亮之上，当前命中更醒目；回车 / Shift+回车在结果间移动。
+                  </p>
+                  <ul class="tab-bullets">
+                    <li>区分大小写开关</li>
+                    <li>自动展开折叠区域</li>
+                    <li>Esc 关闭并回到文本</li>
+                  </ul>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section about-preview" id="about" aria-labelledby="about-title">
+        <div class="container">
+          <div class="about-preview__inner">
+            <div class="about-preview__mark" aria-hidden="true">
+              <img
+                src="./assets/brand-mark.svg"
+                width="108"
+                height="108"
+                alt=""
+              />
+            </div>
+            <div class="about-preview__copy">
+              <p class="eyebrow">关于 DiffCompare</p>
+              <h2 id="about-title">只做一件事的桌面工具。</h2>
+              <p>
+                DiffCompare 受 Beyond Compare 启发，但它是独立开源项目，不是官方关联。它只比较文本，不碰云、不要账号、不收集数据，把注意力放在双栏始终可见、差异读得懂、改完能原样存回去。
+              </p>
+              <ul class="about-values" aria-label="项目特点">
+                <li>只做文本</li>
+                <li>本地运行</li>
+                <li>独立开源</li>
+              </ul>
+              <a class="text-link" href="./about.html">
+                阅读项目故事
+                <svg aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section download" id="download" aria-labelledby="download-title">
+        <div class="container">
+          <div class="download-card">
+            <div class="download-card__copy">
+              <p class="eyebrow">开始使用</p>
+              <h2 id="download-title">下一次对比，<br />从这里开始。</h2>
+              <p>
+                DiffCompare 1.2.0 现已发布。免费、开源，不需要账号；下载后把两份文本拖进窗口，或直接粘贴到两个窗格中即可开始。
+              </p>
+              <div class="download-actions">
+                <a
+                  class="btn btn--primary btn--lg"
+                  href="https://github.com/Y2ggg/diff-compare/releases/download/v1.2.0/DiffCompare-1.2.0-macOS-arm64.dmg"
+                >
+                  <svg aria-hidden="true"><use href="#i-download"></use></svg>
+                  下载 .dmg
+                </a>
+                <a
+                  class="btn btn--ghost btn--lg"
+                  href="https://github.com/Y2ggg/diff-compare/releases/download/v1.2.0/DiffCompare-1.2.0-macOS-arm64.zip"
+                >
+                  <svg aria-hidden="true"><use href="#i-download"></use></svg>
+                  下载 .zip
+                </a>
+              </div>
+              <p class="download-note">
+                预构建应用以 macOS arm64 为准，采用 ad-hoc 签名，未做 Apple Developer
+                签名与公证。若首次打开被 Gatekeeper 拦截，请右键选择「打开」，或清除隔离属性。详见
+                <a
+                  href="https://github.com/Y2ggg/diff-compare/blob/main/docs/RELEASING.md"
+                  >签名与发布说明</a
+                >。
+              </p>
+            </div>
+            <aside class="download-panel" aria-label="最新版本信息">
+              <p class="download-panel__title">Latest release</p>
+              <dl class="download-facts">
+                <div>
+                  <dt>版本</dt>
+                  <dd>v1.2.0</dd>
+                </div>
+                <div>
+                  <dt>平台</dt>
+                  <dd>macOS arm64</dd>
+                </div>
+                <div>
+                  <dt>发布日期</dt>
+                  <dd>2026-12-16</dd>
+                </div>
+                <div>
+                  <dt>许可</dt>
+                  <dd>MIT</dd>
+                </div>
+              </dl>
+              <div class="download-links">
+                <a href="https://github.com/Y2ggg/diff-compare/releases/tag/v1.2.0">
+                  查看发布说明
+                  <svg aria-hidden="true"><use href="#i-external"></use></svg>
+                </a>
+                <a href="https://github.com/Y2ggg/diff-compare/releases">
+                  全部版本
+                  <svg aria-hidden="true"><use href="#i-external"></use></svg>
+                </a>
+                <a
+                  href="https://github.com/Y2ggg/diff-compare/releases/download/v1.2.0/SHA256SUMS"
+                >
+                  SHA256SUMS
+                  <svg aria-hidden="true"><use href="#i-external"></use></svg>
+                </a>
+                <a href="https://github.com/Y2ggg/diff-compare">
+                  浏览源码
+                  <svg aria-hidden="true"><use href="#i-external"></use></svg>
+                </a>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a class="brand" href="./index.html" aria-label="DiffCompare 首页">
+              <img
+                class="brand__mark"
+                src="./assets/brand-mark.svg"
+                width="29"
+                height="29"
+                alt=""
+              />
+              <span class="brand__name">DiffCompare</span>
+            </a>
+            <p>
+              专注文本对比的 macOS 桌面工具。本地运行，不收集数据；受 Beyond Compare
+              启发，是独立开源项目。
+            </p>
+          </div>
+          <nav class="footer-col" aria-labelledby="footer-product">
+            <h2 id="footer-product">产品</h2>
+            <ul>
+              <li><a href="./index.html#features">功能特性</a></li>
+              <li><a href="./index.html#preview">界面巡览</a></li>
+              <li><a href="./about.html">关于项目</a></li>
+              <li><a href="./index.html#download">下载</a></li>
+            </ul>
+          </nav>
+          <nav class="footer-col" aria-labelledby="footer-project">
+            <h2 id="footer-project">项目</h2>
+            <ul>
+              <li>
+                <a href="https://github.com/Y2ggg/diff-compare">GitHub 仓库</a>
+              </li>
+              <li>
+                <a href="https://github.com/Y2ggg/diff-compare/releases">发布版本</a>
+              </li>
+              <li>
+                <a href="https://github.com/Y2ggg/diff-compare/blob/main/CHANGELOG.md">更新日志</a>
+              </li>
+              <li>
+                <a href="https://github.com/Y2ggg/diff-compare/blob/main/docs/DESIGN.md">设计说明</a>
+              </li>
+              <li>
+                <a href="https://github.com/Y2ggg/diff-compare/blob/main/README.en.md">English README</a>
+              </li>
+            </ul>
+          </nav>
+          <nav class="footer-col" aria-labelledby="footer-community">
+            <h2 id="footer-community">社区</h2>
+            <ul>
+              <li>
+                <a href="https://github.com/Y2ggg/diff-compare/issues">Issue 反馈</a>
+              </li>
+              <li>
+                <a href="https://github.com/Y2ggg/diff-compare/blob/main/CONTRIBUTING.md"
+                  >参与贡献</a
+                >
+              </li>
+              <li>
+                <a href="https://github.com/Y2ggg/diff-compare/blob/main/SECURITY.md"
+                  >安全报告</a
+                >
+              </li>
+              <li>
+                <a href="https://github.com/Y2ggg/diff-compare/blob/main/LICENSE">MIT 许可</a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+        <div class="footer-bottom">
+          <p>© 2026 DiffCompare contributors · MIT License</p>
+          <p>独立开源项目，与 Scooter Software, Inc. 无关联。</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

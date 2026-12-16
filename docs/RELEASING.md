@@ -12,6 +12,7 @@ Recommended settings when making the repository public:
 - **Features**: Issues on; enable **Private vulnerability reporting** under *Settings → Security* so [SECURITY.md](../SECURITY.md) works; Discussions optional.
 - **Social preview**: upload `docs/screenshots/workspace-dark.png` (or a 1280×640 crop).
 - **Releases**: use GitHub Releases for binaries. `release/` is git-ignored and should not be committed.
+- **Website**: GitHub Pages at `https://y2ggg.github.io/diff-compare/` (see [Website (GitHub Pages)](#website-github-pages)); the repository **About → Website** points there.
 - CI badge and release links in `README.md` / `README.en.md` point at `https://github.com/Y2ggg/diff-compare` (see [Repository metadata](#repository-metadata)).
 - If this is a fork or a renamed project, change `name`, `APP_NAME`, `APP_BUNDLE_ID` and the app icon before publishing (see [Renaming](#renaming)).
 
@@ -22,12 +23,55 @@ The current repository is **https://github.com/Y2ggg/diff-compare**; `package.js
 ```json
 {
   "repository": { "type": "git", "url": "https://github.com/Y2ggg/diff-compare.git" },
-  "homepage": "https://github.com/Y2ggg/diff-compare#readme",
+  "homepage": "https://y2ggg.github.io/diff-compare/",
   "bugs": { "url": "https://github.com/Y2ggg/diff-compare/issues" }
 }
 ```
 
-If you rename or move the project, update `package.json`, the CI/release links in `README.md` / `README.en.md`, the clone URL in `CONTRIBUTING.md`, and the GitHub **About** panel (description, topics, releases link, README).
+If you rename or move the project, update `package.json`, the CI/release links in `README.md` / `README.en.md`, the clone URL in `CONTRIBUTING.md`, the GitHub **About** panel (description, website, topics, releases link, README), and the website URLs described under [Renaming](#renaming).
+
+## Website (GitHub Pages)
+
+The project website is the framework-free static site under [`site/`](../site). It is deployed from `main` by [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) whenever `site/**`, `docs/screenshots/**`, `scripts/build-site.mjs`, or the workflow itself changes. It can also be triggered with **Actions → GitHub Pages → Run workflow**.
+
+### One-time setup
+
+- In **Settings → Pages**, set **Source** to **GitHub Actions** (not a branch). With the `gh` CLI:
+
+  ```bash
+  gh api -X POST repos/Y2ggg/diff-compare/pages -f build_type=workflow
+  ```
+
+  If a Pages site already exists, use `PATCH` with the same `build_type=workflow`. If the workflow fails with `Get Pages site failed`, Pages is not enabled yet; enable it and rerun the workflow.
+- In **About**, set **Website** to `https://y2ggg.github.io/diff-compare/`. The home page is served at `/diff-compare/` and the About page at `/diff-compare/about.html`.
+- Keep `scripts/build-site.mjs` as the only staging step. It copies `site/` into the git-ignored `_site/` directory, then copies `docs/screenshots/` into `_site/assets/screenshots/`, where the pages expect `./assets/screenshots/<name>.png`.
+
+### Local preview
+
+```bash
+npm run site:preview   # assemble _site/ and serve http://localhost:4173/
+npm run site:build     # assemble _site/ only (CI runs this too)
+```
+
+`_site/` is generated output and is never committed. If port 4173 is busy, Vite preview moves to the next free port and prints the URL.
+
+### Structure and maintenance
+
+- `site/index.html` — landing page: hero, proof strip, feature bento, shortcut band, screenshot showcase, About teaser and download card.
+- `site/about.html` — project story, design principles, architecture, release timeline, FAQ and closing call to action.
+- `site/styles.css` — tokens, typography, buttons, header and footer shared by both pages; `site/home.css` and `site/about.css` hold page-specific styles.
+- `site/main.js` — theme toggle, keyboard-accessible showcase tabs and tab screenshot pre-warming; `site/theme.js` restores the saved theme before first paint.
+- `site/assets/` — brand mark, Apple touch icon, Inter and JetBrains Mono subsets, and the matching OFL license texts. Fonts are copied from the already-pinned `@fontsource-variable` packages; update them and their licenses together if the bundled fonts change.
+- All pages are plain static HTML/CSS/JS. The header and footer markup is duplicated in both HTML files, so navigation, footer links and metadata changes must be applied to both.
+
+When a release changes any of the following, update the site before pushing:
+
+- the version and direct asset URLs in `site/index.html` (hero badge, download card copy, `.dmg` / `.zip` / `SHA256SUMS` links);
+- the release date and version timeline in `site/about.html`;
+- test counts (currently 200 unit + 15 E2E) and feature claims if the suite or feature set changed;
+- canonical, `og:url` and `og:image` URLs if the repository moves or a custom domain is added.
+
+The website copy is in Chinese. CI's verify job runs `npm run site:build` so a missing asset or broken staging script fails before deployment.
 
 ## Versioning
 
@@ -38,6 +82,7 @@ The project follows [Semantic Versioning](https://semver.org/). For a release `X
 3. `CHANGELOG.md` → add a `## X.Y.Z — YYYY-MM-DD` section.
 4. Run `npm install --package-lock-only --ignore-scripts --no-audit --no-fund` so the root version in `package-lock.json` matches.
 5. If the Electron version changes, verify the `electron` dependency and mention it in the changelog.
+6. Update the website's release references (`site/index.html` version, release date and direct asset links; `site/about.html` timeline) as described under [Website (GitHub Pages)](#website-github-pages).
 
 ## Pre-release checklist
 
@@ -49,6 +94,7 @@ npm ci
 npm run typecheck
 npm test                    # 200 unit tests
 npm run test:e2e            # 15 E2E tests; refreshes docs/screenshots
+npm run site:build           # verify the GitHub Pages output can be assembled
 npm run package             # .app, .zip, .dmg, SHA256SUMS under release/
 ```
 
@@ -138,6 +184,7 @@ If you publish under a different name (for example to avoid colliding with an ex
 - `src/shared/contracts.ts` (`APP_NAME`, `APP_VERSION`)
 - `scripts/package.mjs` (`APP_NAME`, `APP_BUNDLE_ID`, artifact names) and `electron/main.ts` (`APP_TITLE`, `APP_NAME` used for the `DiffCompare Dev` profile, user data directory follows `app.setName`)
 - `build/icon.svg`, `build/icon.icns`, `build/icon-1024.png`, `src/assets/brand-mark.svg`, and the welcome-screen brand text
+- `site/` (brand references, canonical / Open Graph URLs, GitHub links and release asset URLs), plus the matching copies under `site/assets/`
 - `README.md`, `README.en.md`, `CHANGELOG.md`, `docs/*`, `THIRD_PARTY_NOTICES.md` trademarks section
 - `examples/` demo content and test expectations that include the brand name (search for `星河笔记` / `DiffCompare`), plus the direct-edit / fullscreen screenshots in `docs/screenshots/`
 - E2E assertions and screenshots (`npm run test:e2e` regenerates screenshots)
@@ -147,6 +194,7 @@ Keep the bundle identifier unique and reverse-DNS based (`com.<owner>.<app>`), e
 ## Post-release
 
 - Verify the release assets download and checksums match.
+- Confirm the GitHub Pages workflow deployed and the new version links on the website resolve.
 - Optionally upload a fresh screenshot to the GitHub social preview.
 - Announce changes and update the README release link/badges.
 - Open a milestone or tracking issue for the next version.

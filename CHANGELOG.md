@@ -2,6 +2,12 @@
 
 All notable changes to DiffCompare are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **Project website (GitHub Pages)** — a framework-free static site under `site/`, published at <https://y2ggg.github.io/diff-compare/>. It includes a landing page (feature bento, keyboard-accessible screenshot showcase, shortcut reference, download card) and an About page (project story, design principles, architecture, release timeline, FAQ), with dark/light themes and locally bundled Inter / JetBrains Mono subsets. `scripts/build-site.mjs` stages the E2E-owned `docs/screenshots/` into `_site/` at build time; `.github/workflows/pages.yml` deploys on `main`, CI assembles the site, and the repository About panel links to the published site.
+
 ## 1.2.0 — 2026-12-16
 
 Direct in-place editing with real-time re-diff, and a fullscreen titlebar that keeps working actions instead of hiding everything.
@@ -84,4 +90,3 @@ Initial implementation baseline (internal; superseded by 1.1.0 for public distri
 - Files larger than 10 MB are rejected; very large files (tens of thousands of lines) have no virtual scrolling.
 - Mixed line endings are normalized to the dominant EOL when a modified file is saved.
 - Builds are ad-hoc signed, not notarized with an Apple Developer ID.
-

@@ -9,7 +9,7 @@
     "type": "git",
     "url": "https://github.com/Y2ggg/diff-compare.git"
   },
-  "homepage": "https://github.com/Y2ggg/diff-compare#readme",
+  "homepage": "https://y2ggg.github.io/diff-compare/",
   "bugs": {
     "url": "https://github.com/Y2ggg/diff-compare/issues"
   },
@@ -28,6 +28,8 @@
     "dev": "node scripts/dev.mjs",
     "dev:web": "vite",
     "build:web": "vite build",
+    "site:build": "node scripts/build-site.mjs",
+    "site:preview": "node scripts/build-site.mjs && vite preview --outDir _site --port 4173",
     "build:electron": "node scripts/build-electron.mjs",
     "build": "npm run build:web && npm run build:electron",
     "start": "npm run build && node scripts/start.mjs",
