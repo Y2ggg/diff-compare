@@ -86,8 +86,6 @@ export interface ExportFileResult {
 export type MenuCommand =
   | 'open-left'
   | 'open-right'
-  | 'edit-left'
-  | 'edit-right'
   | 'save'
   | 'save-as-left'
   | 'save-as-right'
@@ -156,4 +154,4 @@ export const APP_NAME = 'DiffCompare';
 export const APP_TAGLINE = '专注文本对比';
 
 /** Relative time helper shared by UI and docs is intentionally kept in UI. */
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';

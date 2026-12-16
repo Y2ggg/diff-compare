@@ -26,7 +26,6 @@ function buildGroups(): ShortcutGroup[] {
   const mod = modKeyLabel();
   const alt = altKeyLabel();
   const shift = isMac ? '⇧' : 'Shift';
-  const enter = isMac ? '↵' : 'Enter';
 
   return [
     {
@@ -38,7 +37,6 @@ function buildGroups(): ShortcutGroup[] {
         { label: '保存全部修改', keys: [[mod, 'S']] },
         { label: '新建对比', keys: [[mod, 'N']] },
         { label: '导出 HTML 报告', keys: [[mod, shift, 'E']] },
-        { label: '编辑左侧 / 右侧文本', keys: [['应用菜单']] },
         { label: '另存为左侧 / 右侧', keys: [['应用菜单']] },
       ],
     },
@@ -54,6 +52,7 @@ function buildGroups(): ShortcutGroup[] {
         { label: '仅显示差异', keys: [[mod, shift, 'D']] },
         { label: '自动换行', keys: [[mod, alt, 'W']] },
         { label: '差异列表', keys: [[mod, 'B']] },
+        { label: '直接编辑文本', keys: [['点击文本']] },
       ],
     },
     {
@@ -70,13 +69,12 @@ function buildGroups(): ShortcutGroup[] {
       ],
     },
     {
-      title: '帮助与编辑',
+      title: '帮助与弹窗',
       icon: Keyboard,
       items: [
         { label: '快捷键面板', keys: [['?'], ['应用菜单']] },
-        { label: '应用编辑 / 开始对比', keys: [[mod, enter]] },
-        { label: '取消编辑 / 关闭搜索或弹窗', keys: [['Esc']] },
-        { label: '退出全屏（空闲时）', keys: [['Esc']] },
+        { label: '关闭搜索或弹窗', keys: [['Esc']] },
+        { label: '退出全屏', keys: [['Esc']] },
         { label: '确认弹窗中的继续 / 取消', keys: [['↵'], ['Esc']] },
       ],
     },
@@ -84,7 +82,10 @@ function buildGroups(): ShortcutGroup[] {
 }
 
 function KeyChord({ tokens }: { tokens: string[] }) {
-  if (tokens.length === 1 && (tokens[0] === '应用菜单' || tokens[0] === '标题栏按钮')) {
+  if (
+    tokens.length === 1 &&
+    (tokens[0] === '应用菜单' || tokens[0] === '标题栏按钮' || tokens[0] === '点击文本' || tokens[0] === '点击按钮')
+  ) {
     return <span className="kbd-text">{tokens[0]}</span>;
   }
   return (
@@ -101,7 +102,6 @@ function KeyChord({ tokens }: { tokens: string[] }) {
 export function ShortcutsModal({ onClose }: { onClose: () => void }) {
   const groups = useMemo(buildGroups, []);
   const mod = modKeyLabel();
-  const enter = isMac ? '↵' : 'Enter';
 
   return (
     <Modal
@@ -121,8 +121,8 @@ export function ShortcutsModal({ onClose }: { onClose: () => void }) {
               键盘快捷键
             </h2>
             <div className="modal-subtitle">
-              输入框聚焦时保留原生文本编辑；编辑区内 {mod}
-              {enter} 应用、Esc 取消，{mod}F、{mod}S 等全局键仍然生效。
+              点击对比区任意文本即可直接修改，修改会实时重新对比；输入框聚焦时保留原生文本编辑，
+              {mod}F、{mod}S 等全局键仍然生效。
             </div>
           </div>
           <button
@@ -169,7 +169,7 @@ export function ShortcutsModal({ onClose }: { onClose: () => void }) {
           })}
         </div>
         <div className="modal-foot">
-          <span className="shortcut-foot-note">提示：按 ? 可随时打开此面板；全屏时把指针移到屏幕顶部可唤出标题栏</span>
+          <span className="shortcut-foot-note">提示：按 ? 可随时打开此面板；全屏时标题栏保留右侧操作按钮，按 Esc 或点「退出全屏」返回</span>
           <div className="modal-actions">
             <button
               type="button"

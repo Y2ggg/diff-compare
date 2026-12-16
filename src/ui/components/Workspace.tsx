@@ -1,4 +1,4 @@
-import { FolderOpen, Pencil, ArrowLeftRight, FileText } from 'lucide-react';
+import { FolderOpen, ArrowLeftRight } from 'lucide-react';
 import { altKeyLabel, modKeyLabel } from '../../platform';
 import type {
   CopyDirection,
@@ -11,7 +11,6 @@ import type {
 import type {
   DisplayItem,
   DocsState,
-  EditingState,
   ScrollRequest,
   Side,
   ViewportMetrics,
@@ -19,16 +18,14 @@ import type {
 import type { RowHits } from '../utils/search';
 import { sideLabel } from '../utils/format';
 import { DiffSidebar } from './DiffSidebar';
-import { DiffTable } from './DiffTable';
+import { DiffTable, type EditFocusRequest } from './DiffTable';
 import { FileBar } from './FileBar';
-import { InlineEditor } from './InlineEditor';
 import { OverviewRail } from './OverviewRail';
 import { SearchBar } from './SearchBar';
 import { Toolbar } from './Toolbar';
 
 export interface WorkspaceHandlers {
   onOpen: (side: Side) => void;
-  onEdit: (side: Side) => void;
   onSave: (side: Side) => void;
   onSwap: () => void;
   onDropFiles: (side: Side, files: File[]) => void;
@@ -80,10 +77,9 @@ interface WorkspaceProps {
   viewport: ViewportMetrics;
   blockPositions: Map<number, { start: number; span: number }>;
   zoom: number;
-  editing: EditingState | null;
-  onEditDraftChange: (side: Side, value: string) => void;
-  onEditApply: () => void;
-  onEditCancel: () => void;
+  focusRequest: EditFocusRequest | null;
+  onEditText: (side: Side, nextText: string) => void;
+  onEditFocus: () => void;
   handlers: WorkspaceHandlers;
 }
 
@@ -92,13 +88,11 @@ function WaitingState({
   loadedSide,
   loadedName,
   onOpen,
-  onEdit,
 }: {
   waitingSide: Side;
   loadedSide: Side;
   loadedName: string;
   onOpen: () => void;
-  onEdit: () => void;
 }) {
   const mod = modKeyLabel();
   const alt = altKeyLabel();
@@ -125,7 +119,7 @@ function WaitingState({
         添加{waitingText}文件开始对比
       </h2>
       <p className="placeholder-desc">
-        已载入{loadedText}「{loadedName}」。选择或拖入{waitingText}文件，即可开始逐行对齐与高亮。
+        已载入{loadedText}「{loadedName}」。选择或拖入{waitingText}文件，即可开始逐行对比；两侧文本都可直接点击修改。
       </p>
       <div className="placeholder-actions">
         <button
@@ -137,15 +131,6 @@ function WaitingState({
           <FolderOpen size={15} strokeWidth={1.9} />
           选择{waitingText}文件
         </button>
-        <button
-          type="button"
-          className="btn btn--outline"
-          data-testid="waiting-edit"
-          onClick={onEdit}
-        >
-          <Pencil size={14} strokeWidth={1.8} />
-          在对比区编辑{loadedText}文本
-        </button>
       </div>
       <div className="placeholder-hint">
         <kbd className="kbd">{shortcut}</kbd>
@@ -155,41 +140,6 @@ function WaitingState({
         <span className="placeholder-hint-sep" aria-hidden="true" />
         <kbd className="kbd">{alt}↓</kbd>
         <span>载入后逐处查看差异</span>
-      </div>
-    </div>
-  );
-}
-
-function EmptyDocsState({
-  onEdit,
-}: {
-  onEdit: (side: Side) => void;
-}) {
-  return (
-    <div className="diff-placeholder" data-testid="empty-state">
-      <div className="placeholder-art" aria-hidden="true">
-        <span className="placeholder-ring placeholder-ring--outer" />
-        <span className="placeholder-ring placeholder-ring--inner" />
-        <span className="placeholder-icon">
-          <FileText size={26} strokeWidth={1.7} />
-        </span>
-        <span className="placeholder-dot placeholder-dot--a" />
-        <span className="placeholder-dot placeholder-dot--b" />
-      </div>
-      <h2 className="placeholder-title">两侧文档均为空</h2>
-      <p className="placeholder-desc">
-        点击下方按钮直接在对比区输入内容，或把文本文件拖入窗口。
-      </p>
-      <div className="placeholder-actions">
-        <button
-          type="button"
-          className="btn btn--primary"
-          data-testid="empty-edit-left"
-          onClick={() => onEdit('left')}
-        >
-          <Pencil size={14} strokeWidth={1.8} />
-          直接编辑文本
-        </button>
       </div>
     </div>
   );
@@ -219,17 +169,14 @@ export function Workspace({
   viewport,
   blockPositions,
   zoom,
-  editing,
-  onEditDraftChange,
-  onEditApply,
-  onEditCancel,
+  focusRequest,
+  onEditText,
+  onEditFocus,
   handlers,
 }: WorkspaceProps) {
   const { left, right } = docs;
   const hasBoth = Boolean(left && right);
   const canCompare = hasBoth && Boolean(diff);
-  const bothEmpty = hasBoth && left!.text === '' && right!.text === '';
-  const showTable = canCompare && rows.length > 0;
   const waitingSide: Side | null = !hasBoth ? (left ? 'right' : right ? 'left' : null) : null;
   const loadedSide: Side | null = left ? 'left' : right ? 'right' : null;
   const canMerge = canCompare && activeBlock != null && blocks[activeBlock] != null;
@@ -240,25 +187,12 @@ export function Workspace({
       <FileBar
         left={left}
         right={right}
-        editing={Boolean(editing)}
         onOpen={handlers.onOpen}
-        onEdit={handlers.onEdit}
         onSave={handlers.onSave}
         onSwap={handlers.onSwap}
         onDropFiles={handlers.onDropFiles}
       />
 
-      {editing ? (
-        <InlineEditor
-          editing={editing}
-          left={left}
-          right={right}
-          onChange={onEditDraftChange}
-          onApply={onEditApply}
-          onCancel={onEditCancel}
-        />
-      ) : (
-        <>
       <Toolbar
         canCompare={canCompare}
         blocksCount={blocks.length}
@@ -283,7 +217,7 @@ export function Workspace({
 
       <div className="workspace-body">
         <div className="diff-area">
-          {showTable && diff ? (
+          {canCompare && diff ? (
             <DiffTable
               rows={rows}
               displayItems={displayItems}
@@ -295,6 +229,12 @@ export function Workspace({
               hits={hits}
               searchActive={searchActive}
               scrollRequest={scrollRequest}
+              leftText={left?.text ?? ''}
+              rightText={right?.text ?? ''}
+              diffOnly={diffOnly}
+              focusRequest={focusRequest}
+              onEditText={onEditText}
+              onEditFocus={onEditFocus}
               onSelectBlock={handlers.onSelectBlockFromRow}
               onCopy={handlers.onCopy}
               onExpandGap={handlers.onExpandGap}
@@ -307,18 +247,9 @@ export function Workspace({
                 loadedSide={loadedSide}
                 loadedName={(left ?? right)!.name}
                 onOpen={() => handlers.onOpen(waitingSide)}
-                onEdit={() => handlers.onEdit(loadedSide)}
               />
             </div>
-          ) : bothEmpty || hasBoth ? (
-            <div className="diff-scroll diff-scroll--placeholder">
-              <EmptyDocsState onEdit={handlers.onEdit} />
-            </div>
-          ) : (
-            <div className="diff-scroll diff-scroll--placeholder">
-              <EmptyDocsState onEdit={handlers.onEdit} />
-            </div>
-          )}
+          ) : null}
 
           {searchOpen && canCompare ? (
             <SearchBar
@@ -357,8 +288,6 @@ export function Workspace({
           />
         ) : null}
       </div>
-        </>
-      )}
     </div>
   );
 }

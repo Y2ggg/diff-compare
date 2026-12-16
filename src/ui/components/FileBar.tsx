@@ -4,7 +4,6 @@ import {
   FilePlus2,
   FileText,
   FolderOpen,
-  Pencil,
   Save,
 } from 'lucide-react';
 import { countLines } from '../../lib';
@@ -24,9 +23,7 @@ import {
 interface FileBarProps {
   left: DocState | null;
   right: DocState | null;
-  editing?: boolean;
   onOpen: (side: Side) => void;
-  onEdit: (side: Side) => void;
   onSave: (side: Side) => void;
   onSwap: () => void;
   onDropFiles: (side: Side, files: File[]) => void;
@@ -35,20 +32,17 @@ interface FileBarProps {
 interface FileCardProps {
   side: Side;
   doc: DocState | null;
-  editing: boolean;
   onOpen: (side: Side) => void;
-  onEdit: (side: Side) => void;
   onSave: (side: Side) => void;
   onDropFiles: (side: Side, files: File[]) => void;
 }
 
-function FileCard({ side, doc, editing, onOpen, onEdit, onSave, onDropFiles }: FileCardProps) {
+function FileCard({ side, doc, onOpen, onSave, onDropFiles }: FileCardProps) {
   const [dragOver, setDragOver] = useState(false);
   const mod = modKeyLabel();
   const sideText = sideLabel(side);
 
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
-    if (editing) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
@@ -63,7 +57,6 @@ function FileCard({ side, doc, editing, onOpen, onEdit, onSave, onDropFiles }: F
     event.preventDefault();
     event.stopPropagation();
     setDragOver(false);
-    if (editing) return;
     const files = Array.from(event.dataTransfer.files || []);
     if (files.length) onDropFiles(side, files);
   };
@@ -89,7 +82,6 @@ function FileCard({ side, doc, editing, onOpen, onEdit, onSave, onDropFiles }: F
           className="file-empty-btn"
           data-testid={`open-${side}`}
           aria-label={`选择或拖入${sideText}文件`}
-          disabled={editing}
           onClick={() => onOpen(side)}
         >
           <span className="file-empty-icon" aria-hidden="true">
@@ -156,21 +148,9 @@ function FileCard({ side, doc, editing, onOpen, onEdit, onSave, onDropFiles }: F
           data-testid={`open-${side}`}
           aria-label={`更换${sideText}文件`}
           title={`更换${sideText}文件 (${side === 'left' ? `${mod}O` : `${mod}⇧O`})`}
-          disabled={editing}
           onClick={() => onOpen(side)}
         >
           <FolderOpen size={15} strokeWidth={1.8} />
-        </button>
-        <button
-          type="button"
-          className="icon-btn icon-btn--sm"
-          data-testid={`edit-${side}`}
-          aria-label={`编辑${sideText}文本`}
-          title={editing ? '正在编辑文本' : `在对比区编辑${sideText}文本`}
-          disabled={editing}
-          onClick={() => onEdit(side)}
-        >
-          <Pencil size={14.5} strokeWidth={1.8} />
         </button>
         <button
           type="button"
@@ -179,13 +159,10 @@ function FileCard({ side, doc, editing, onOpen, onEdit, onSave, onDropFiles }: F
           data-dirty={dirty ? 'true' : 'false'}
           aria-label={`保存${sideText}文件`}
           title={
-            editing
-              ? '请先完成编辑再保存'
-              : dirty
-                ? `保存${sideText}文件 (${mod}S) · 有未保存的修改`
-                : `保存${sideText}文件 (${mod}S)`
+            dirty
+              ? `保存${sideText}文件 (${mod}S) · 有未保存的修改`
+              : `保存${sideText}文件 (${mod}S)`
           }
-          disabled={editing}
           onClick={() => onSave(side)}
         >
           <Save size={15} strokeWidth={1.8} />
@@ -199,24 +176,20 @@ function FileCard({ side, doc, editing, onOpen, onEdit, onSave, onDropFiles }: F
 export function FileBar({
   left,
   right,
-  editing = false,
   onOpen,
-  onEdit,
   onSave,
   onSwap,
   onDropFiles,
 }: FileBarProps) {
   const mod = modKeyLabel();
-  const canSwap = Boolean(left && right) && !editing;
+  const canSwap = Boolean(left && right);
 
   return (
-    <div className={cx('filebar', editing && 'is-editing')} data-editing={editing ? 'true' : 'false'}>
+    <div className="filebar">
       <FileCard
         side="left"
         doc={left}
-        editing={editing}
         onOpen={onOpen}
-        onEdit={onEdit}
         onSave={onSave}
         onDropFiles={onDropFiles}
       />
@@ -234,9 +207,7 @@ export function FileBar({
       <FileCard
         side="right"
         doc={right}
-        editing={editing}
         onOpen={onOpen}
-        onEdit={onEdit}
         onSave={onSave}
         onDropFiles={onDropFiles}
       />

@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,8 +30,22 @@ import type {
   ViewportMetrics,
 } from '../types';
 import { buildPieces } from '../utils/highlight';
+import {
+  applyLineInput,
+  ghostInfo,
+  mergeLineBackward,
+  mergeLineForward,
+  type Caret,
+  type GhostInfo,
+} from '../utils/liveEdit';
 import type { RowHit, RowHits } from '../utils/search';
 import { cx } from '../utils/format';
+
+export interface EditFocusRequest {
+  side: Side;
+  lineNo: number;
+  nonce: number;
+}
 
 interface DiffTableProps {
   rows: DiffRow[];
@@ -37,10 +58,24 @@ interface DiffTableProps {
   hits: RowHits[];
   searchActive: boolean;
   scrollRequest: ScrollRequest | null;
+  leftText: string;
+  rightText: string;
+  diffOnly: boolean;
+  focusRequest: EditFocusRequest | null;
+  onEditText: (side: Side, nextText: string) => void;
+  onEditFocus: () => void;
   onSelectBlock: (index: number) => void;
   onCopy: (direction: CopyDirection) => void;
   onExpandGap: (key: string) => void;
   onViewportChange: (metrics: ViewportMetrics) => void;
+}
+
+interface PendingCaret {
+  side: Side;
+  lineNo: number;
+  start: number;
+  end: number;
+  scroll: boolean;
 }
 
 function CellContent({
@@ -49,7 +84,7 @@ function CellContent({
   hits,
 }: {
   cell: DiffCell;
-  kind: DiffRowKind;
+  kind: DiffRowKind | 'ghost';
   hits: RowHit[] | null;
 }): React.ReactElement {
   const pieces = buildPieces(cell.text, cell.segments, hits, kind === 'modified');
@@ -94,64 +129,205 @@ function EofLine({ hasNewline }: { hasNewline: boolean }) {
   );
 }
 
-interface RowProps {
-  row: DiffRow;
-  rowIndex: number;
-  side: Side;
-  hits: RowHits | null;
-  searchActive: boolean;
-  active: boolean;
-  eof: EofInfo;
-  onSelect: (blockIndex: number) => void;
-}
-
-function DiffSideRow({
-  row,
-  rowIndex,
+/**
+ * A single always-editable line.
+ *
+ * The visible, syntax-highlighted text is a pointer-transparent layer; a
+ * transparent-text textarea sits exactly on top so clicks, selection, IME and
+ * native editing work normally. The textarea is uncontrolled to keep caret and
+ * IME stable while diff rows re-align around it; the parent restores focus and
+ * selection after each edit.
+ */
+function DiffLineEditor({
   side,
+  lineNo,
+  cell,
+  kind,
   hits,
-  searchActive,
-  active,
-  eof,
-  onSelect,
-}: RowProps) {
-  const cell = side === 'left' ? row.left : row.right;
-  const rowHits = searchActive ? hits : undefined;
-  const sideHits = side === 'left' ? rowHits?.left ?? null : rowHits?.right ?? null;
-  const isEof = row.kind === 'eof';
+  wrap,
+  placeholder,
+  onLineInput,
+  onMergeBackward,
+  onMergeForward,
+  onFocusLine,
+}: {
+  side: Side;
+  lineNo: number;
+  cell: DiffCell | null;
+  kind: DiffRowKind | 'ghost';
+  hits: RowHit[] | null;
+  wrap: boolean;
+  placeholder?: string;
+  onLineInput: (side: Side, lineNo: number, value: string, selectionStart: number) => void;
+  onMergeBackward: (side: Side, lineNo: number) => void;
+  onMergeForward: (side: Side, lineNo: number) => void;
+  onFocusLine: (side: Side, lineNo: number, start: number, end: number) => void;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const composingRef = useRef(false);
+  const [composing, setComposing] = useState(false);
+  const text = cell?.text ?? '';
+  const overlayCell: DiffCell = cell ?? { lineNo, text: '', segments: [] };
+
+  // Keep the DOM value in sync with the current line text. This runs on every
+  // render (not only when `text` changes): pressing Enter leaves the old line's
+  // prop unchanged while the DOM textarea briefly holds the newline, and a
+  // stale DOM value would otherwise leak into later edits.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || composingRef.current) return;
+    if (el.value !== text) {
+      const focused = document.activeElement === el;
+      const start = el.selectionStart ?? el.value.length;
+      const end = el.selectionEnd ?? start;
+      el.value = text;
+      if (focused) {
+        const max = text.length;
+        el.setSelectionRange(Math.min(start, max), Math.min(end, max));
+      }
+    }
+  });
+
+  const commitValue = (el: HTMLTextAreaElement) => {
+    const raw = el.value;
+    const normalized = raw.replace(/\r\n?/g, '\n');
+    const selectionStart = el.selectionStart ?? raw.length;
+    // If this input inserted newlines (Enter / multiline paste), React renders
+    // the trailing content as separate lines. Strip them from this textarea
+    // immediately so its DOM value matches the line it represents.
+    const firstBreak = normalized.indexOf('\n');
+    if (firstBreak >= 0) {
+      el.value = normalized.slice(0, firstBreak);
+    }
+    onLineInput(side, lineNo, raw, selectionStart);
+  };
 
   return (
+    <div className={cx('diff-line-editor', composing && 'is-composing')}>
+      <div className="diff-line-highlight" aria-hidden="true">
+        <div className="diff-line-text">
+          <CellContent cell={overlayCell} kind={kind} hits={hits} />
+        </div>
+      </div>
+      <textarea
+        ref={ref}
+        className="diff-line-input"
+        data-diff-input="true"
+        data-side={side}
+        data-line-no={lineNo}
+        data-testid={`diff-input-${side}-${lineNo}`}
+        aria-label={`编辑${side === 'left' ? '左侧' : '右侧'}第 ${lineNo} 行`}
+        defaultValue={text}
+        wrap={wrap ? 'soft' : 'off'}
+        rows={1}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        autoComplete="off"
+        placeholder={placeholder}
+        onFocus={(event) => {
+          const el = event.currentTarget;
+          onFocusLine(side, lineNo, el.selectionStart ?? 0, el.selectionEnd ?? 0);
+        }}
+        onInput={(event) => {
+          if (composingRef.current) return;
+          commitValue(event.currentTarget);
+        }}
+        onCompositionStart={() => {
+          composingRef.current = true;
+          setComposing(true);
+        }}
+        onCompositionEnd={(event) => {
+          composingRef.current = false;
+          setComposing(false);
+          commitValue(event.currentTarget);
+        }}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+          if (event.metaKey || event.ctrlKey || event.altKey) return;
+          const el = event.currentTarget;
+          if (
+            event.key === 'Backspace' &&
+            el.selectionStart === 0 &&
+            el.selectionEnd === 0 &&
+            lineNo > 1
+          ) {
+            event.preventDefault();
+            onMergeBackward(side, lineNo);
+            return;
+          }
+          if (
+            event.key === 'Delete' &&
+            el.selectionStart === el.value.length &&
+            el.selectionEnd === el.value.length
+          ) {
+            // The parent ignores this when there is no next line; preventing the
+            // default keeps the caret at the join point for forward merges.
+            event.preventDefault();
+            onMergeForward(side, lineNo);
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+interface RowShellProps {
+  side: Side;
+  kind: DiffRowKind | 'ghost';
+  lineNo: number | null;
+  rowIndex: number | null;
+  blockIndex: number | null;
+  alignKey: string;
+  active: boolean;
+  eof: EofInfo | null;
+  ghostRole?: 'editable' | 'filler' | null;
+  testId?: string;
+  onClick?: () => void;
+  children: ReactNode;
+}
+
+function RowShell({
+  side,
+  kind,
+  lineNo,
+  rowIndex,
+  blockIndex,
+  alignKey,
+  active,
+  eof,
+  ghostRole,
+  testId,
+  onClick,
+  children,
+}: RowShellProps) {
+  return (
     <div
-      className={cx('diff-row', `diff-row--${row.kind}`, active && 'is-active')}
-      data-testid={side === 'left' ? 'diff-row' : undefined}
-      data-row-kind={row.kind}
-      data-block-index={row.blockIndex == null ? '' : String(row.blockIndex)}
-      data-row-index={rowIndex}
-      data-align-key={row.id}
+      className={cx(
+        'diff-row',
+        kind === 'ghost' ? 'diff-row--ghost' : `diff-row--${kind}`,
+        active && 'is-active',
+        ghostRole === 'filler' && 'diff-row--ghost-filler',
+        ghostRole === 'editable' && 'diff-row--ghost-editable',
+      )}
+      data-testid={testId}
+      data-row-kind={kind}
+      data-block-index={blockIndex == null ? '' : String(blockIndex)}
+      data-row-index={rowIndex == null ? undefined : rowIndex}
+      data-align-key={alignKey}
       data-active={active ? 'true' : undefined}
-      data-eof-left={isEof ? String(eof.left) : undefined}
-      data-eof-right={isEof ? String(eof.right) : undefined}
-      onClick={() => {
-        if (row.blockIndex != null) onSelect(row.blockIndex);
-      }}
+      data-eof-left={eof ? String(eof.left) : undefined}
+      data-eof-right={eof ? String(eof.right) : undefined}
+      data-ghost={ghostRole ?? undefined}
+      onClick={onClick}
     >
       <div
-        className={cx('diff-gutter', `diff-gutter--${side}`, cell == null && 'is-empty')}
+        className={cx('diff-gutter', `diff-gutter--${side}`, lineNo == null && 'is-empty')}
         aria-hidden="true"
       >
-        {cell ? cell.lineNo : ''}
+        {lineNo ?? ''}
       </div>
-      <div className={cx('diff-cell', `diff-cell--${side}`)}>
-        {isEof ? (
-          <div data-testid={side === 'left' ? 'diff-eof-row' : undefined}>
-            <EofLine hasNewline={side === 'left' ? eof.left : eof.right} />
-          </div>
-        ) : cell ? (
-          <div className="diff-line-text">
-            <CellContent cell={cell} kind={row.kind} hits={sideHits} />
-          </div>
-        ) : null}
-      </div>
+      <div className={cx('diff-cell', `diff-cell--${side}`)}>{children}</div>
     </div>
   );
 }
@@ -189,6 +365,10 @@ function GapRow({
   );
 }
 
+type RenderItem =
+  | { kind: 'display'; item: DisplayItem }
+  | { kind: 'ghost'; position: 'leading' | 'trailing' };
+
 export function DiffTable({
   rows,
   displayItems,
@@ -200,6 +380,12 @@ export function DiffTable({
   hits,
   searchActive,
   scrollRequest,
+  leftText,
+  rightText,
+  diffOnly,
+  focusRequest,
+  onEditText,
+  onEditFocus,
   onSelectBlock,
   onCopy,
   onExpandGap,
@@ -211,6 +397,12 @@ export function DiffTable({
   const rightInnerRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);
   const measureRafRef = useRef(0);
+  const pendingCaretRef = useRef<PendingCaret | null>(null);
+  const lastFocusNonceRef = useRef(0);
+  const textRef = useRef({ left: leftText, right: rightText });
+  textRef.current.left = leftText;
+  textRef.current.right = rightText;
+
   const mod = modKeyLabel();
   const alt = altKeyLabel();
   const blocksCount = stats?.blocks ?? 0;
@@ -307,7 +499,6 @@ export function DiffTable({
     });
   }, [measureRows]);
 
-  // Re-measure after any layout-affecting render (rows, wrap mode, zoom, fonts).
   useLayoutEffect(() => {
     measureRows();
     return () => {
@@ -316,7 +507,7 @@ export function DiffTable({
         measureRafRef.current = 0;
       }
     };
-  }, [displayItems, rows, wrap, zoom, measureRows]);
+  }, [displayItems, rows, wrap, zoom, leftText, rightText, measureRows]);
 
   useEffect(() => {
     let cancelled = false;
@@ -334,10 +525,135 @@ export function DiffTable({
     };
   }, [scheduleMeasure]);
 
-  // Keep the floating block-action pill aligned with the active block's first row.
   useLayoutEffect(() => {
     updatePill();
   }, [activeBlock, activeBlockFirstRow, displayItems, wrap, zoom, updatePill]);
+
+  /**
+   * Keep the caret inside the visible part of its pane (and clear of the seam
+   * pill). The highlight overlay mirrors the textarea's exact layout, so a
+   * DOM range on the overlay gives the caret's viewport position without
+   * mutating the editable text.
+   */
+  const ensureCaretVisible = useCallback(
+    (side: Side, lineNo: number, offset: number) => {
+      const pane = side === 'left' ? leftPaneRef.current : rightPaneRef.current;
+      const other = side === 'left' ? rightPaneRef.current : leftPaneRef.current;
+      if (!pane) return;
+      const el = pane.querySelector<HTMLTextAreaElement>(
+        `textarea[data-diff-input][data-line-no="${lineNo}"]`,
+      );
+      if (!el) return;
+      const editor = el.closest('.diff-line-editor') as HTMLElement | null;
+      const layer = editor?.querySelector('.diff-line-highlight') as HTMLElement | null;
+      let caret: { left: number; right: number; top: number; bottom: number } | null = null;
+      if (layer) {
+        const nodes: Text[] = [];
+        const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          nodes.push(node as Text);
+        }
+        const total = nodes.reduce((sum, node) => sum + (node.textContent?.length ?? 0), 0);
+        const at = Math.max(0, Math.min(total, offset));
+        if (nodes.length > 0) {
+          // Prefer the glyph just before the caret: its right edge is the
+          // caret's x position even at the end of a wrapped line.
+          let remaining = at;
+          for (const node of nodes) {
+            const len = node.textContent?.length ?? 0;
+            if (remaining <= len && (remaining > 0 || node === nodes[0])) {
+              const span = document.createRange();
+              if (at <= 0) {
+                span.setStart(node, 0);
+                span.setEnd(node, Math.min(1, len));
+              } else {
+                const from = Math.max(0, remaining - 1);
+                span.setStart(node, from);
+                span.setEnd(node, Math.min(len, remaining));
+              }
+              const rect = span.getBoundingClientRect();
+              if (rect.height > 0) {
+                caret = {
+                  left: at <= 0 ? rect.left : rect.right,
+                  right: at <= 0 ? rect.left : rect.right,
+                  top: rect.top,
+                  bottom: rect.bottom,
+                };
+              }
+              break;
+            }
+            remaining -= len;
+          }
+        }
+      }
+      if (!caret && editor) {
+        const rect = editor.getBoundingClientRect();
+        caret = {
+          left: rect.left + 1,
+          right: rect.left + 1,
+          top: rect.top + 2,
+          bottom: rect.top + Math.min(rect.height, 20),
+        };
+      }
+      if (!caret) return;
+      const pr = pane.getBoundingClientRect();
+      let dx = 0;
+      let dy = 0;
+      if (!wrapRef.current) {
+        const leftEdge = pr.left + 14;
+        const rightEdge = pr.right - 40; // keep clear of the seam pill
+        if (caret.left < leftEdge) dx = caret.left - leftEdge;
+        else if (caret.right > rightEdge) dx = caret.right - rightEdge;
+      }
+      const topEdge = pr.top + 10;
+      const bottomEdge = pr.bottom - 10;
+      if (caret.top < topEdge) dy = caret.top - topEdge;
+      else if (caret.bottom > bottomEdge) dy = caret.bottom - bottomEdge;
+      if (dx) pane.scrollLeft += dx;
+      if (dy) {
+        pane.scrollTop += dy;
+        if (other) other.scrollTop = pane.scrollTop;
+        reportViewport();
+      }
+    },
+    [reportViewport],
+  );
+
+  /**
+   * Restore focus/selection after React re-renders rows (alignment changes,
+   * line splits/merges, ghost-line transitions, or leaving diff-only mode).
+   * The textareas are uncontrolled, so only focus and selection need repair.
+   */
+  useLayoutEffect(() => {
+    const pending = pendingCaretRef.current;
+    if (pending) {
+      pendingCaretRef.current = null;
+      const root = pending.side === 'left' ? leftPaneRef.current : rightPaneRef.current;
+      const el = root?.querySelector<HTMLTextAreaElement>(
+        `textarea[data-diff-input][data-line-no="${pending.lineNo}"]`,
+      );
+      if (el) {
+        el.focus({ preventScroll: true });
+        const max = el.value.length;
+        const start = Math.min(pending.start, max);
+        el.setSelectionRange(start, Math.min(pending.end, max));
+        ensureCaretVisible(pending.side, pending.lineNo, start);
+      }
+      return;
+    }
+    if (focusRequest && focusRequest.nonce !== lastFocusNonceRef.current) {
+      lastFocusNonceRef.current = focusRequest.nonce;
+      const root = focusRequest.side === 'left' ? leftPaneRef.current : rightPaneRef.current;
+      const el = root?.querySelector<HTMLTextAreaElement>(
+        `textarea[data-diff-input][data-line-no="${focusRequest.lineNo}"]`,
+      );
+      if (el) {
+        el.focus({ preventScroll: true });
+        const end = el.value.length;
+        el.setSelectionRange(end, end);
+      }
+    }
+  }, [rows, displayItems, leftText, rightText, wrap, zoom, focusRequest, diffOnly, ensureCaretVisible]);
 
   const handlePaneScroll = useCallback(
     (source: Side) => {
@@ -347,8 +663,6 @@ export function DiffTable({
       const from = source === 'left' ? left : right;
       const to = source === 'left' ? right : left;
       if (Math.abs(to.scrollTop - from.scrollTop) > 0.5) {
-        // Vertical position is shared; horizontal scroll is intentionally NOT
-        // synchronized, so each pane keeps its own position while both stay visible.
         to.scrollTop = from.scrollTop;
       }
       reportViewport();
@@ -356,7 +670,6 @@ export function DiffTable({
     [reportViewport],
   );
 
-  // Imperative vertical scroll requests (navigation, search, overview, merges).
   useEffect(() => {
     const request = scrollRequest;
     const left = leftPaneRef.current;
@@ -426,6 +739,137 @@ export function DiffTable({
     };
   }, [scrollRequest, reportViewport]);
 
+  /* ---------------------------------------------------------------------- */
+  /* Direct editing handlers                                                 */
+  /* ---------------------------------------------------------------------- */
+
+  const applyEditResult = useCallback(
+    (side: Side, result: { text: string; caret: Caret; structural: boolean }) => {
+      const base = textRef.current[side];
+      if (result.text === base) return;
+      textRef.current = { ...textRef.current, [side]: result.text };
+      pendingCaretRef.current = {
+        side,
+        lineNo: result.caret.lineNo,
+        start: result.caret.col,
+        end: result.caret.col,
+        scroll: result.structural,
+      };
+      onEditText(side, result.text);
+    },
+    [onEditText],
+  );
+
+  const handleLineInput = useCallback(
+    (side: Side, lineNo: number, value: string, selectionStart: number) => {
+      const base = textRef.current[side];
+      const result = applyLineInput(base, lineNo, value, selectionStart);
+      if (result.text === base) {
+        // A duplicate event after compositionend: keep the caret where it is.
+        return;
+      }
+      applyEditResult(side, result);
+    },
+    [applyEditResult],
+  );
+
+  const handleMergeBackward = useCallback(
+    (side: Side, lineNo: number) => {
+      const result = mergeLineBackward(textRef.current[side], lineNo);
+      if (result) applyEditResult(side, result);
+    },
+    [applyEditResult],
+  );
+
+  const handleMergeForward = useCallback(
+    (side: Side, lineNo: number) => {
+      const result = mergeLineForward(textRef.current[side], lineNo);
+      if (result) applyEditResult(side, result);
+    },
+    [applyEditResult],
+  );
+
+  const handleFocusLine = useCallback(
+    (side: Side, lineNo: number, start: number, end: number) => {
+      if (!diffOnly) return;
+      // Editing a line while equal rows are hidden would make the row vanish
+      // mid-typing; exit diff-only first and restore focus afterwards.
+      pendingCaretRef.current = { side, lineNo, start, end, scroll: false };
+      onEditFocus();
+    },
+    [diffOnly, onEditFocus],
+  );
+
+  /* ---------------------------------------------------------------------- */
+  /* Render items (aligned rows + editable ghost lines)                      */
+  /* ---------------------------------------------------------------------- */
+
+  const leftGhost = ghostInfo(leftText);
+  const rightGhost = ghostInfo(rightText);
+  const ghostAt = (ghost: GhostInfo, position: 'leading' | 'trailing') =>
+    ghost.position === position;
+
+  const renderItems: RenderItem[] = [];
+  if (leftGhost.position === 'leading' || rightGhost.position === 'leading') {
+    renderItems.push({ kind: 'ghost', position: 'leading' });
+  }
+  for (const item of displayItems) {
+    if (item.kind === 'row' && item.row.kind === 'eof') continue;
+    renderItems.push({ kind: 'display', item });
+  }
+  if (leftGhost.position === 'trailing' || rightGhost.position === 'trailing') {
+    renderItems.push({ kind: 'ghost', position: 'trailing' });
+  }
+  for (const item of displayItems) {
+    if (item.kind === 'row' && item.row.kind === 'eof') {
+      renderItems.push({ kind: 'display', item });
+    }
+  }
+
+  const renderGhostRow = (side: Side, position: 'leading' | 'trailing') => {
+    const ghost = side === 'left' ? leftGhost : rightGhost;
+    const hasGhost = ghostAt(ghost, position);
+    const lineNo = hasGhost ? ghost.lineNo : null;
+    const text = side === 'left' ? leftText : rightText;
+    const placeholder =
+      hasGhost && position === 'leading' && text === '' ? '在此输入或粘贴文本…' : undefined;
+    return (
+      <RowShell
+        key={
+          hasGhost
+            ? `${side}-line-${lineNo}`
+            : `${side}-ghost-filler-${position}`
+        }
+        side={side}
+        kind="ghost"
+        lineNo={lineNo}
+        rowIndex={null}
+        blockIndex={null}
+        alignKey={`ghost-${position}`}
+        active={false}
+        eof={null}
+        ghostRole={hasGhost ? 'editable' : 'filler'}
+        testId={side === 'left' && hasGhost ? 'diff-ghost-row' : undefined}
+      >
+        {hasGhost ? (
+          <DiffLineEditor
+            side={side}
+            lineNo={lineNo as number}
+            cell={null}
+            kind="ghost"
+            hits={null}
+            wrap={wrap}
+            placeholder={placeholder}
+            onLineInput={handleLineInput}
+            onMergeBackward={handleMergeBackward}
+            onMergeForward={handleMergeForward}
+            onFocusLine={handleFocusLine}
+          />
+        ) : null}
+      </RowShell>
+    );
+  };
+
   const renderPane = (side: Side) => {
     const paneRef = side === 'left' ? leftPaneRef : rightPaneRef;
     const innerRef = side === 'left' ? leftInnerRef : rightInnerRef;
@@ -436,32 +880,108 @@ export function DiffTable({
         data-testid={`diff-pane-${side}`}
         data-side={side}
         role="region"
-        aria-label={side === 'left' ? '左侧文件' : '右侧文件'}
+        aria-label={side === 'left' ? '左侧文件（可直接编辑）' : '右侧文件（可直接编辑）'}
         onScroll={() => handlePaneScroll(side)}
       >
         <div className={cx('diff-pane-inner', wrap ? 'is-wrap' : 'is-nowrap')} ref={innerRef}>
-          {displayItems.map((item) => {
+          {renderItems.map((renderItem) => {
+            if (renderItem.kind === 'ghost') {
+              return renderGhostRow(side, renderItem.position);
+            }
+            const item = renderItem.item;
             if (item.kind === 'gap') {
               return (
-                <GapRow key={`${side}-${item.gap.key}`} gap={item.gap} side={side} onExpand={onExpandGap} />
+                <GapRow
+                  key={`${side}-gap-${item.gap.key}`}
+                  gap={item.gap}
+                  side={side}
+                  onExpand={onExpandGap}
+                />
               );
             }
             const { row, rowIndex } = item;
+            const cell = side === 'left' ? row.left : row.right;
             const active =
               activeBlock != null && row.blockIndex != null && row.blockIndex === activeBlock;
             const eof = row.eof ?? { left: false, right: false };
+            const rowHits = searchActive ? hits[rowIndex] ?? null : null;
+            const sideHits = side === 'left' ? rowHits?.left ?? null : rowHits?.right ?? null;
+
+            if (row.kind === 'eof') {
+              return (
+                <RowShell
+                  key={`${side}-eof`}
+                  side={side}
+                  kind="eof"
+                  lineNo={null}
+                  rowIndex={rowIndex}
+                  blockIndex={row.blockIndex}
+                  alignKey={row.id}
+                  active={active}
+                  eof={eof}
+                  testId={side === 'left' ? 'diff-row' : undefined}
+                  onClick={() => {
+                    if (row.blockIndex != null) onSelectBlock(row.blockIndex);
+                  }}
+                >
+                  <div data-testid={side === 'left' ? 'diff-eof-row' : undefined}>
+                    <EofLine hasNewline={side === 'left' ? eof.left : eof.right} />
+                  </div>
+                </RowShell>
+              );
+            }
+
+            if (!cell) {
+              return (
+                <RowShell
+                  key={`${side}-filler-${row.id}`}
+                  side={side}
+                  kind={row.kind}
+                  lineNo={null}
+                  rowIndex={rowIndex}
+                  blockIndex={row.blockIndex}
+                  alignKey={row.id}
+                  active={active}
+                  eof={null}
+                  testId={side === 'left' ? 'diff-row' : undefined}
+                  onClick={() => {
+                    if (row.blockIndex != null) onSelectBlock(row.blockIndex);
+                  }}
+                >
+                  {null}
+                </RowShell>
+              );
+            }
+
             return (
-              <DiffSideRow
-                key={`${side}-${row.id}`}
-                row={row}
-                rowIndex={rowIndex}
+              <RowShell
+                key={`${side}-line-${cell.lineNo}`}
                 side={side}
-                hits={hits[rowIndex] ?? null}
-                searchActive={searchActive}
+                kind={row.kind}
+                lineNo={cell.lineNo}
+                rowIndex={rowIndex}
+                blockIndex={row.blockIndex}
+                alignKey={row.id}
                 active={active}
-                eof={eof}
-                onSelect={onSelectBlock}
-              />
+                eof={null}
+                testId={side === 'left' ? 'diff-row' : undefined}
+                onClick={() => {
+                  if (row.blockIndex != null) onSelectBlock(row.blockIndex);
+                }}
+              >
+                <DiffLineEditor
+                  side={side}
+                  lineNo={cell.lineNo}
+                  cell={cell}
+                  kind={row.kind}
+                  hits={sideHits}
+                  wrap={wrap}
+                  onLineInput={handleLineInput}
+                  onMergeBackward={handleMergeBackward}
+                  onMergeForward={handleMergeForward}
+                  onFocusLine={handleFocusLine}
+                />
+              </RowShell>
             );
           })}
         </div>

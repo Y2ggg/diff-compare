@@ -121,6 +121,17 @@
   );
 }
 
+/* Implicit empty line for trailing newlines / empty documents. When only one
+   side has that line, the other side shows the usual filler hatch. */
+.diff-row--ghost-filler {
+  --row-tint: var(--diff-filler-bg);
+  --row-hatch: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    var(--diff-filler-stripe) 6px 12px
+  );
+}
+
 /* Soft hover veil across the row (under text, above row background). */
 .diff-row::after {
   content: '';
@@ -215,6 +226,81 @@
   overflow-wrap: normal;
 }
 
+/* -------------------------------------------------------------------------- */
+/* Directly editable lines                                                     */
+/* -------------------------------------------------------------------------- */
+
+.diff-line-editor {
+  position: relative;
+  min-height: var(--code-line);
+}
+
+.diff-line-highlight {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The textarea sits exactly over the highlighted text: invisible glyphs,
+   visible caret and selection, native editing and IME behavior. */
+.diff-line-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text-primary);
+  font: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  font-weight: inherit;
+  tab-size: 4;
+  -moz-tab-size: 4;
+  cursor: text;
+}
+
+.diff-pane-inner.is-wrap .diff-line-input {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.diff-pane-inner.is-nowrap .diff-line-input {
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.diff-line-input::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
+}
+
+.diff-line-input::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: transparent;
+}
+
+.diff-cell:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+
+.diff-line-editor.is-composing .diff-line-highlight {
+  visibility: hidden;
+}
+
+.diff-line-editor.is-composing .diff-line-input {
+  color: var(--text-primary);
+}
+
 /* Floating block actions, centered on the seam at the active block's first row */
 
 .block-actions {
@@ -298,7 +384,8 @@
   color: var(--search-active-text);
   box-shadow: 0 0 0 1px var(--search-active-bg), 0 0 14px rgba(251, 191, 36, 0.4);
   border-radius: 2px;
-  font-weight: 600;
+  /* No font-weight change: the highlight overlay must keep identical glyph
+     metrics to the transparent textarea so the caret stays aligned. */
 }
 
 /* -------------------------------------------------------------------------- */

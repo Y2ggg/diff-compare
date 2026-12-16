@@ -97,15 +97,6 @@ export type ModalState =
   | ({ type: 'confirm' } & ConfirmRequest)
   | null;
 
-/** Inline editing session (replaces the old edit / paste modals). */
-export interface EditingState {
-  /** `edit` updates existing documents; `paste` starts a new untitled pair. */
-  source: 'edit' | 'paste';
-  leftDraft: string;
-  rightDraft: string;
-  focusSide: Side;
-}
-
 export interface ContentSnapshot {
   text: string;
   size: number;

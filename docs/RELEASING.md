@@ -6,7 +6,7 @@ This guide covers version bumps, verification, packaging, and publishing a relea
 
 Recommended settings when making the repository public:
 
-- **Description**: `A focused text comparison desktop app for macOS — fixed dual panes, inline editing, word-level highlighting, block merge, encoding-aware save and diffs export.`
+- **Description**: `A focused text comparison desktop app for macOS — directly editable fixed dual panes, live re-diff, word-level highlighting, block merge, encoding-aware save and diffs export.`
 - **Topics**: `diff`, `text-compare`, `electron`, `macos`, `developer-tools`, `typescript`, `react`.
 - **License**: detected as MIT from `LICENSE`.
 - **Features**: Issues on; enable **Private vulnerability reporting** under *Settings → Security* so [SECURITY.md](../SECURITY.md) works; Discussions optional.
@@ -52,7 +52,7 @@ Run from a clean checkout with the public npm registry:
 git status --short          # should be clean
 npm ci
 npm run typecheck
-npm test                    # 182 unit tests
+npm test                    # 200 unit tests
 npm run test:e2e            # 15 E2E tests; refreshes docs/screenshots
 npm run package             # .app, .zip, .dmg, SHA256SUMS under release/
 ```
@@ -73,7 +73,7 @@ Packaging notes:
       --open-left=examples/release-notes-v2.4.md --open-right=examples/release-notes-v2.5.md
   ```
 
-  Confirm: both panes are always visible with 48 aligned rows and 10 differences; wrap off gives independent horizontal scrolling with sticky line numbers while vertical scroll stays synced; the pencil opens the inline editor (`Esc` cancels, `⌘Enter` re-compares); merge + undo; theme toggle; export; custom close/minimize/fullscreen controls sit on the same row as the brand; fullscreen hides the title bar and reveals it at the top edge; `Esc` exits fullscreen; quit cleanly.
+  Confirm: both panes are always visible with 48 aligned rows and 10 differences; wrap off gives independent horizontal scrolling with sticky line numbers while vertical scroll stays synced; click any line and type/paste directly — rows, highlights and counts update live with no edit button or apply step, `Enter` splits a line and Backspace/Delete joins lines, and titlebar undo restores the edit after leaving the field; merge + undo; theme toggle; export; normal mode places close/minimize/fullscreen controls, brand and actions on one row; in fullscreen the control group and icon/app name are gone (no reserved left slot), the action buttons and comparison title stay in the 38px bar, the explicit 「退出全屏」 button and `Esc` both exit; quit cleanly.
 
   Also verify a genuinely fresh profile has no history or sample content:
 
@@ -122,7 +122,7 @@ The release assets are:
 | `DiffCompare-X.Y.Z-macOS-arm64.zip` | Portable app bundle |
 | `SHA256SUMS` | SHA-256 checksums for both artifacts (`shasum -a 256 -c SHA256SUMS`) |
 
-The current release line is **1.1.0** (artifacts `DiffCompare-1.1.0-macOS-arm64.dmg/.zip`).
+The current release line is **1.2.0** (artifacts `DiffCompare-1.2.0-macOS-arm64.dmg/.zip`).
 
 ## Signing and Gatekeeper
 
@@ -144,7 +144,7 @@ If you publish under a different name (for example to avoid colliding with an ex
 - `scripts/package.mjs` (`APP_NAME`, `APP_BUNDLE_ID`, artifact names) and `electron/main.ts` (`APP_TITLE`, `APP_NAME` used for the `DiffCompare Dev` profile, user data directory follows `app.setName`)
 - `build/icon.svg`, `build/icon.icns`, `build/icon-1024.png`, `src/assets/brand-mark.svg`, and the welcome-screen brand text
 - `README.md`, `README.en.md`, `CHANGELOG.md`, `docs/*`, `THIRD_PARTY_NOTICES.md` trademarks section
-- `examples/` demo content and test expectations that include the brand name (search for `星河笔记` / `DiffCompare`)
+- `examples/` demo content and test expectations that include the brand name (search for `星河笔记` / `DiffCompare`), plus the direct-edit / fullscreen screenshots in `docs/screenshots/`
 - E2E assertions and screenshots (`npm run test:e2e` regenerates screenshots)
 
 Keep the bundle identifier unique and reverse-DNS based (`com.<owner>.<app>`), especially before signing or notarizing.

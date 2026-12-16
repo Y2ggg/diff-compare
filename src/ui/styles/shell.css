@@ -69,31 +69,52 @@
   -webkit-user-select: none;
 }
 
-/* Fullscreen: the bar leaves the layout entirely (no reserved control/brand
-   row) and overlays the content only when the pointer visits the top edge. */
+/* Fullscreen: the traffic lights and the app icon/name are gone (the OS owns
+   fullscreen chrome), but the action buttons stay reachable in a slim bar.
+   Nothing reserves a left-side control slot. */
 .titlebar.titlebar--fullscreen {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 120;
-  transform: translateY(-101%);
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 180ms var(--ease-out), opacity 160ms var(--ease-out);
-}
-
-.titlebar.titlebar--fullscreen.is-revealed {
-  transform: translateY(0);
-  opacity: 1;
-  pointer-events: auto;
-  /* Opaque while overlaying content: blurred glass let the file cards behind
-     bleed through and made the title text collide with page text. */
-  background: var(--bg-surface);
+  flex: 0 0 var(--titlebar-h-fullscreen);
+  height: var(--titlebar-h-fullscreen);
+  background: var(--ui-header-bg);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border-bottom-color: var(--border-default);
-  box-shadow: var(--shadow-md);
+  border-bottom: 1px solid var(--border-subtle);
+  padding-left: 14px;
+}
+
+.titlebar--fullscreen .titlebar-brand {
+  padding-left: 0;
+}
+
+.titlebar--fullscreen .titlebar-doc {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.titlebar-exit-fullscreen {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 540;
+  white-space: nowrap;
+  transition: background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
+}
+
+.titlebar-exit-fullscreen:hover {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.titlebar-exit-fullscreen .kbd {
+  margin-left: 1px;
 }
 
 /* Custom macOS-style window controls (frameless window). */
@@ -204,6 +225,7 @@
 }
 
 .titlebar-actions {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -506,11 +528,6 @@
 .status-dot.is-active {
   background: var(--success);
   box-shadow: 0 0 0 3px var(--success-soft);
-}
-
-.status-dot.is-editing {
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .status-summary {

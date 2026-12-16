@@ -304,8 +304,17 @@ test('welcome, dual-pane workspace, themes & responsive screenshots', async () =
 
     // Both panes are always rendered as fixed side-by-side columns.
     const leftCount = await countSel(page, `${LEFT_PANE} [data-testid="diff-row"]`);
-    const rightCount = await countSel(page, `${RIGHT_PANE} .diff-row`);
+    const rightCount = await countSel(page, `${RIGHT_PANE} .diff-row:not(.diff-row--ghost)`);
     assert.equal(leftCount, rightCount, 'both panes should render the same aligned rows');
+    assert.equal(await countSel(page, `${LEFT_PANE} .diff-row--ghost`), 1, 'trailing newline exposes an editable ghost line');
+    assert.equal(await count(page, 'edit-left'), 0, 'no separate edit button: text rows are editable directly');
+    const editableInputs = await countSel(page, 'textarea[data-diff-input]');
+    assert.ok(editableInputs >= 80, `expected editable text lines across both panes, got ${editableInputs}`);
+    assert.equal(
+      await countSel(page, `${LEFT_PANE} textarea[data-diff-input]`),
+      await countSel(page, `${RIGHT_PANE} textarea[data-diff-input]`),
+      'both files expose the same number of editable lines',
+    );
     const paneGeometry = await page.evaluate(() => {
       const l = document.querySelector('[data-testid="diff-pane-left"]')?.getBoundingClientRect();
       const r = document.querySelector('[data-testid="diff-pane-right"]')?.getBoundingClientRect();
@@ -573,46 +582,78 @@ test('diff-only collapse, gap expansion, and search across panes', async () => {
   }
 });
 
-test('inline editing, unsaved guard, and pasted comparison', async () => {
+test('direct live editing, undo, unsaved guard and pasted comparison', async () => {
   const ctx = await launch({ files: [fixtures.demoLeft, fixtures.demoRight] });
   const { page } = ctx;
   try {
     await waitForRows(page);
     await waitForBlocks(page);
     const blocksBefore = await blockCount(page);
+    assert.ok(blocksBefore >= 8, `expected a multi-block demo diff, got ${blocksBefore}`);
+    assert.equal(await count(page, 'edit-left'), 0, 'no edit buttons: text lines are editable directly');
+    assert.equal(await count(page, 'edit-right'), 0, 'no edit buttons on the right either');
+    assert.equal(await count(page, 'inline-editor'), 0, 'there is no separate edit mode');
 
-    // Plain Esc cancels an inline editing session without touching the docs.
-    await click(page, 'edit-right');
-    await visible(page, 'inline-editor');
-    await page.locator(sel('inline-editor-right')).fill('temporary draft that should be discarded\n');
-    await page.keyboard.press('Escape');
-    await hidden(page, 'inline-editor');
-    await settle(page, 350);
-    assert.equal(await blockCount(page), blocksBefore, 'cancelled edit must not change the diff');
-    assert.equal(await page.locator(sel('file-card-right')).getAttribute('data-dirty'), 'false');
+    // Editing a line to exactly match the other side updates the diff live.
+    const leftLine1 = page.locator('[data-testid="diff-input-left-1"]');
+    await leftLine1.click();
+    await leftLine1.fill('# 星河笔记 2.5.0 发布说明');
+    await waitFor(async () => (await blockCount(page)) === blocksBefore - 1, {
+      message: 'live diff should merge the first block as soon as the line matches',
+    });
+    assert.equal(await page.locator(sel('file-card-left')).getAttribute('data-dirty'), 'true');
+    await settle(page, 700);
 
-    // Pencil opens the in-place editor right inside the comparison workspace.
-    await click(page, 'edit-left');
-    await visible(page, 'inline-editor');
-    const leftEditor = page.locator(sel('inline-editor-left'));
-    const original = await leftEditor.inputValue();
-    assert.ok(original.includes('星河笔记 2.4.0'), 'inline editor should contain left demo text');
-    assert.equal(await count(page, 'inline-editor-right'), 1, 'both panes are editable in place');
-    await shot(page, 'inline-edit.png');
-    await leftEditor.fill('星河笔记 2.6.0 发布说明\n\n> 发布日期：2027 年 1 月 8 日\n');
-    await click(page, 'inline-edit-apply');
-    await hidden(page, 'inline-editor');
-    await waitForRows(page);
+    // Plain keyboard typing also updates the diff live, with focus preserved.
+    const leftLine3 = page.locator('[data-testid="diff-input-left-3"]');
+    await leftLine3.click();
+    await page.keyboard.press('Meta+ArrowRight');
+    await page.keyboard.type('!');
+    await waitFor(async () => (await leftLine3.inputValue()).endsWith('!'), {
+      message: 'typed text should appear in the editable line',
+    });
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.getAttribute('data-testid')),
+      'diff-input-left-3',
+      'focus stays in the edited line',
+    );
     await settle(page, 500);
-    assert.ok((await blockCount(page)) > 0, 'edited content should still produce diffs');
-    assert.notEqual(await blockCount(page), blocksBefore);
+    await shot(page, 'live-edit.png');
+
+    // A different edit recreates the difference, live again.
+    await leftLine1.click();
+    await leftLine1.fill('# 星河笔记 2.6.0 发布说明');
+    await waitFor(async () => (await blockCount(page)) === blocksBefore, {
+      message: 'live diff should return to the original block count',
+    });
+    await settle(page, 400);
+
+    // Undo from the title bar (after leaving the textarea) restores the whole burst.
+    await page.locator(`${LEFT_PANE} .diff-gutter`).first().click();
+    await settle(page, 250);
+    assert.equal(await page.locator(sel('undo')).isDisabled(), false, 'undo should be enabled after editing');
+    await click(page, 'undo');
+    await settle(page, 700);
+    await waitFor(
+      async () => (await page.locator('[data-testid="diff-input-left-1"]').inputValue()) === '# 星河笔记 2.4.0 发布说明',
+      { message: 'undo restores the original line' },
+    );
+    assert.ok(
+      !(await page.locator('[data-testid="diff-input-left-3"]').inputValue()).endsWith('!'),
+      'undo restores the typed change too',
+    );
     assert.equal(
       await page.locator(sel('file-card-left')).getAttribute('data-dirty'),
-      'true',
-      'left file should be marked dirty',
+      'false',
+      'returning to the saved text clears dirty state',
     );
 
-    // Replacing a dirty side must also ask for confirmation.
+    // Unsaved changes still guard file replacement and leaving the comparison.
+    await page.locator('[data-testid="diff-input-left-1"]').fill('# 星河笔记 2.6.0 发布说明');
+    await waitFor(
+      async () => (await page.locator(sel('file-card-left')).getAttribute('data-dirty')) === 'true',
+      { message: 'dirty state after direct editing' },
+    );
     await click(page, 'open-left');
     await visible(page, 'confirm-dialog');
     await shot(page, 'confirm-dialog.png');
@@ -622,12 +663,10 @@ test('inline editing, unsaved guard, and pasted comparison', async () => {
     await visible(page, 'diff-table');
     assert.equal(await page.locator(sel('file-card-left')).getAttribute('data-dirty'), 'true');
 
-    // Leaving with unsaved changes must ask for confirmation.
     await click(page, 'new-compare');
     await visible(page, 'confirm-dialog');
     await click(page, 'confirm-cancel');
     await settle(page, 300);
-    assert.equal(await count(page, 'confirm-dialog'), 0);
     await visible(page, 'diff-table');
 
     await click(page, 'new-compare');
@@ -636,24 +675,70 @@ test('inline editing, unsaved guard, and pasted comparison', async () => {
     await settle(page, 450);
     await visible(page, 'welcome');
 
-    // Paste two texts: opens the inline editor directly (no modal), then ⌘Enter applies.
+    // Paste two texts: two blank panes are immediately editable, no modal/apply step.
     await click(page, 'paste-compare');
-    await visible(page, 'inline-editor');
-    await page.locator(sel('inline-editor-left')).fill('alpha\nbeta\ngamma\n');
-    await page.locator(sel('inline-editor-right')).fill('alpha\nBETA\ngamma\ndelta\n');
-    await page.keyboard.press('Meta+Enter');
-    await hidden(page, 'inline-editor');
-    await waitForRows(page);
+    await waitFor(async () => (await countSel(page, 'textarea[data-diff-input]')) === 2, {
+      message: 'two blank editable panes',
+    });
+    assert.equal(await count(page, 'inline-editor'), 0, 'pasted text uses the live panes, not a modal');
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.getAttribute('data-testid')),
+      'diff-input-left-1',
+      'the left pane is focused for immediate typing/pasting',
+    );
+    await page.locator('[data-testid="diff-input-left-1"]').fill('alpha\nbeta\ngamma\n');
+    await waitFor(async () => (await countSel(page, `${LEFT_PANE} [data-testid="diff-row"]`)) >= 3, {
+      message: 'left lines appear live after paste',
+    });
+    await page.locator('[data-testid="diff-input-right-1"]').fill('alpha\nBETA\ngamma\ndelta\n');
     await waitForBlocks(page);
-    assert.equal(await blockCount(page), 2);
     await waitFor(
-      async () =>
-        (await countSel(page, rowKindSel('modified'))) === 1 &&
+      async () => (await blockCount(page)) === 2 && (await countSel(page, rowKindSel('modified'))) === 1 &&
         (await countSel(page, rowKindSel('inserted'))) === 1,
       { message: 'pasted comparison rows (1 modified + 1 inserted)' },
     );
-    assert.ok((await text(page, 'file-card-left')).includes('未命名-左侧.txt'));
-    assert.ok((await text(page, 'file-card-right')).includes('未命名-右侧.txt'));
+
+    // Editing the right line to match left updates chips/blocks immediately.
+    await page.locator('[data-testid="diff-input-right-2"]').fill('beta');
+    await waitFor(
+      async () => (await countSel(page, rowKindSel('modified'))) === 0 && (await blockCount(page)) === 1,
+      { message: 'live edit removes the modified block' },
+    );
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.getAttribute('data-testid')),
+      'diff-input-right-2',
+    );
+
+    // Enter creates a new editable line; Backspace at its start merges it back.
+    const gamma = page.locator('[data-testid="diff-input-left-3"]');
+    await gamma.click();
+    await page.keyboard.press('Meta+ArrowRight');
+    await page.keyboard.press('Enter');
+    await waitFor(
+      async () =>
+        (await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))) === 'diff-input-left-4',
+      { message: 'Enter moves the caret to a new editable line' },
+    );
+    await page.keyboard.type('tail');
+    await waitFor(async () => (await page.locator('[data-testid="diff-input-left-4"]').inputValue()) === 'tail', {
+      message: 'typing in the new line',
+    });
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="diff-input-left-4"]');
+      el.focus();
+      el.setSelectionRange(0, 0);
+    });
+    await page.keyboard.press('Backspace');
+    await waitFor(
+      async () => (await page.locator('[data-testid="diff-input-left-3"]').inputValue()) === 'gammatail',
+      { message: 'Backspace at line start merges into the previous line' },
+    );
+    assert.equal(await page.locator('[data-testid="diff-input-left-4"]').inputValue(), '');
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.getAttribute('data-testid')),
+      'diff-input-left-3',
+    );
+    await settle(page, 500);
     await assertClean(ctx);
   } finally {
     await close(ctx);
@@ -815,11 +900,11 @@ test('export HTML report and unified diff patch', async () => {
     }
     await visible(page, 'welcome');
     await click(page, 'paste-compare');
-    await visible(page, 'inline-editor');
-    await page.locator(sel('inline-editor-left')).fill('same\ntext\n');
-    await page.locator(sel('inline-editor-right')).fill('same\ntext\n');
-    await click(page, 'inline-edit-apply');
-    await hidden(page, 'inline-editor');
+    await waitFor(async () => (await countSel(page, 'textarea[data-diff-input]')) === 2, {
+      message: 'blank editable panes',
+    });
+    await page.locator('[data-testid="diff-input-left-1"]').fill('same\ntext\n');
+    await page.locator('[data-testid="diff-input-right-1"]').fill('same\ntext\n');
     await waitForRows(page);
     await visible(page, 'identical-banner');
     const patchPath2 = path.join(TMP, 'no-diff.patch');
@@ -878,7 +963,10 @@ test('native open dialog, recent comparisons, shortcuts and help', async () => {
     assert.ok(!fileMenu.items.some((label) => label.includes('示例')), 'sample menu entry must be removed');
     assert.ok(compareMenu && compareMenu.items.includes('下一处差异'), 'compare menu should be present');
     assert.ok(editMenu && editMenu.items.includes('查找…'), 'edit menu should be present');
-    assert.ok(editMenu.items.includes('编辑左侧文本…'), 'edit menu should use inline-editor wording');
+    assert.ok(
+      !editMenu.items.some((label) => label.includes('编辑左侧') || label.includes('编辑右侧')),
+      'separate edit commands are gone: text is edited directly in the comparison',
+    );
 
     // Clicking a native menu item dispatches the same command path.
     const themeBefore = await page.evaluate(() => document.documentElement.dataset.theme);
@@ -1006,11 +1094,11 @@ test('save all (Cmd+S) with save-as dialogs and dirty state', async () => {
   try {
     // Pasted (untitled) documents have no path, so Cmd+S must ask for paths.
     await click(page, 'paste-compare');
-    await visible(page, 'inline-editor');
-    await page.locator(sel('inline-editor-left')).fill('# 左侧自定义内容\n\n第一段\n第二段\n');
-    await page.locator(sel('inline-editor-right')).fill('# 右侧自定义内容\n\n第一段\n第二段已修改\n');
-    await click(page, 'inline-edit-apply');
-    await hidden(page, 'inline-editor');
+    await waitFor(async () => (await countSel(page, 'textarea[data-diff-input]')) === 2, {
+      message: 'blank editable panes',
+    });
+    await page.locator('[data-testid="diff-input-left-1"]').fill('# 左侧自定义内容\n\n第一段\n第二段\n');
+    await page.locator('[data-testid="diff-input-right-1"]').fill('# 右侧自定义内容\n\n第一段\n第二段已修改\n');
     await waitForRows(page);
     await waitForBlocks(page);
     assert.equal(await page.locator(sel('file-card-left')).getAttribute('data-dirty'), 'true');
@@ -1153,35 +1241,60 @@ test('long lines keep both panes visible; independent horizontal scroll and sync
   }
 });
 
-test('custom window chrome and fullscreen auto-hide', async () => {
+test('custom window chrome; fullscreen keeps actions without controls or brand', async () => {
   const ctx = await launch({ files: [fixtures.demoLeft, fixtures.demoRight] });
   const { app, page } = ctx;
   try {
     await waitForRows(page);
     await waitForBlocks(page);
     assert.equal(await countSel(page, `${sel('window-controls')} button`), 3);
-    const initialLayout = await page.evaluate(() => {
+
+    // Normal mode: controls, brand and actions share one row, in that order.
+    const normal = await page.evaluate(() => {
       const tb = document.querySelector('[data-testid="titlebar"]').getBoundingClientRect();
       const main = document.querySelector('.app-main').getBoundingClientRect();
-      return { tbTop: tb.top, tbHeight: tb.height, mainTop: main.top };
+      const controls = document.querySelector('[data-testid="window-controls"]')?.getBoundingClientRect();
+      const brand = document.querySelector('[data-testid="brand-name"]')?.getBoundingClientRect();
+      const actions = document.querySelector('[data-testid="titlebar-actions"]')?.getBoundingClientRect();
+      return {
+        tbHeight: tb.height,
+        mainTop: main.top,
+        controls,
+        brand,
+        actions,
+        brandMarks: document.querySelectorAll('[data-testid="brand-mark"]').length,
+        brandNames: document.querySelectorAll('[data-testid="brand-name"]').length,
+        actionsCount: document.querySelectorAll('[data-testid="titlebar-actions"] button').length,
+        docLeft: document.querySelector('[data-testid="titlebar"] .titlebar-doc')?.getBoundingClientRect().left ?? -1,
+      };
     });
-    assert.ok(Math.abs(initialLayout.tbHeight - 46) <= 1, 'titlebar height is 46px');
-    assert.ok(Math.abs(initialLayout.mainTop - 46) <= 1, 'main starts below the titlebar');
+    assert.ok(Math.abs(normal.tbHeight - 46) <= 1, 'normal titlebar height is 46px');
+    assert.ok(Math.abs(normal.mainTop - 46) <= 1, 'main starts below the normal titlebar');
+    assert.ok(normal.controls && normal.brand && normal.actions, 'controls, brand and actions render');
+    assert.ok(normal.controls.left < normal.brand.left && normal.brand.right < normal.actions.left);
+    assert.ok(normal.controls.right <= normal.docLeft + 1, 'brand/title follows controls in the same row');
+    const center = (r) => r.top + r.height / 2;
+    assert.ok(
+      Math.abs(center(normal.controls) - center(normal.brand)) < 4 &&
+        Math.abs(center(normal.actions) - center(normal.brand)) < 4,
+      'controls, brand and actions are vertically aligned in one row',
+    );
+    assert.equal(normal.brandMarks, 1);
+    assert.equal(normal.brandNames, 1);
+    assert.ok(normal.actionsCount >= 5, 'normal mode exposes new/undo/redo/shortcuts/theme actions');
 
-    // macOS only enters native fullscreen for an active window. Headless CI
-    // runners and locked/background desktop sessions cannot focus the window;
-    // in that case skip the fullscreen sub-assertions (the titlebar layout and
-    // controls above are still checked) instead of reporting a false failure.
+    // macOS only enters native fullscreen for an active window. If the desktop
+    // session cannot focus the window, verify what we can and skip fullscreen.
     let focused = false;
     for (let attempt = 0; attempt < 4 && !focused; attempt += 1) {
       await page.waitForTimeout(250);
-      focused = await app.evaluate(({ app, BrowserWindow }) => {
+      focused = await app.evaluate(({ app: electronApp, BrowserWindow }) => {
         const win = BrowserWindow.getAllWindows()[0];
         if (!win.isFocused()) {
           win.show();
           win.focus();
           try {
-            app.focus({ steal: true });
+            electronApp.focus({ steal: true });
           } catch {
             /* ignore */
           }
@@ -1195,11 +1308,41 @@ test('custom window chrome and fullscreen auto-hide', async () => {
       return;
     }
 
+    // Let the window become truly active before asking macOS for a fullscreen
+    // Space; a click that races activation can be ignored by the OS.
+    await settle(page, 600);
+    const waitForFullscreen = () =>
+      waitFor(
+        () => page.evaluate(() => document.querySelector('.app')?.getAttribute('data-fullscreen') === 'true'),
+        { timeout: 8000, message: 'enter fullscreen' },
+      ).catch(() => false);
     await click(page, 'window-toggle');
-    const entered = await waitFor(
-      () => page.evaluate(() => document.querySelector('.app')?.getAttribute('data-fullscreen') === 'true'),
-      { timeout: 7000, message: 'enter fullscreen' },
-    ).catch(() => false);
+    let entered = await waitForFullscreen();
+    if (!entered) {
+      // One retry: make sure the window is focused again and click the green
+      // button once more. Native fullscreen can occasionally be ignored while
+      // the previous fullscreen Space is still animating out.
+      const nativeFull = await app.evaluate(({ BrowserWindow }) =>
+        Boolean(BrowserWindow.getAllWindows()[0]?.isFullScreen()),
+      );
+      if (nativeFull) {
+        entered = await waitForFullscreen();
+      } else {
+        await app.evaluate(({ app: electronApp, BrowserWindow }) => {
+          const win = BrowserWindow.getAllWindows()[0];
+          win.show();
+          win.focus();
+          try {
+            electronApp.focus({ steal: true });
+          } catch {
+            /* ignore */
+          }
+        });
+        await settle(page, 500);
+        await click(page, 'window-toggle');
+        entered = await waitForFullscreen();
+      }
+    }
     if (!entered) {
       if (process.env.CI) {
         console.log('    (skipping fullscreen assertions: fullscreen unavailable in this CI runner)');
@@ -1209,35 +1352,64 @@ test('custom window chrome and fullscreen auto-hide', async () => {
       throw new Error('window did not enter fullscreen');
     }
     await settle(page, 900);
-    const fsLayout = await page.evaluate(() => {
-      const tb = document.querySelector('[data-testid="titlebar"]').getBoundingClientRect();
+
+    const fsState = await page.evaluate(() => {
+      const tb = document.querySelector('[data-testid="titlebar"]');
+      const tbRect = tb.getBoundingClientRect();
       const main = document.querySelector('.app-main').getBoundingClientRect();
       const card = document.querySelector('.file-card')?.getBoundingClientRect();
-      return { tbBottom: tb.bottom, tbTransform: getComputedStyle(document.querySelector('[data-testid="titlebar"]')).transform, mainTop: main.top, cardTop: card?.top ?? -1 };
+      const actions = document.querySelector('[data-testid="titlebar-actions"]').getBoundingClientRect();
+      const doc = tb.querySelector('.titlebar-doc')?.getBoundingClientRect();
+      return {
+        tbTop: tbRect.top,
+        tbHeight: tbRect.height,
+        tbText: tb.innerText,
+        mainTop: main.top,
+        cardTop: card?.top ?? -1,
+        controls: document.querySelectorAll('[data-testid="window-controls"]').length,
+        windowControlButtons: document.querySelectorAll('[data-testid="window-close"], [data-testid="window-minimize"], [data-testid="window-toggle"]').length,
+        brandMarks: document.querySelectorAll('[data-testid="brand-mark"]').length,
+        brandNames: document.querySelectorAll('[data-testid="brand-name"]').length,
+        actionsCount: document.querySelectorAll('[data-testid="titlebar-actions"] button').length,
+        exitButtons: document.querySelectorAll('[data-testid="exit-fullscreen"]').length,
+        actions,
+        docLeft: doc?.left ?? -1,
+        vw: window.innerWidth,
+      };
     });
-    assert.ok(fsLayout.tbBottom <= 1, `titlebar is hidden in fullscreen: ${JSON.stringify(fsLayout)}`);
-    assert.ok(Math.abs(fsLayout.mainTop) <= 1, 'content fills the screen without a reserved titlebar gap');
-    assert.ok(fsLayout.cardTop >= 0, 'file cards are fully visible in fullscreen');
+
+    // Fullscreen: no traffic lights, no app icon/name, no reserved left slot —
+    // but the action buttons stay reachable in a slim bar in the layout.
+    assert.equal(fsState.controls, 0, 'fullscreen removes the close/minimize/maximize control group');
+    assert.equal(fsState.windowControlButtons, 0, 'no window-control buttons remain in fullscreen');
+    assert.equal(fsState.brandMarks, 0, 'fullscreen removes the app icon');
+    assert.equal(fsState.brandNames, 0, 'fullscreen removes the app name');
+    assert.ok(!fsState.tbText.includes('DiffCompare'), 'fullscreen titlebar shows no software name');
+    assert.ok(fsState.tbText.includes('release-notes'), 'fullscreen keeps the comparison title');
+    assert.ok(Math.abs(fsState.tbHeight - 38) <= 1, `fullscreen uses a slim 38px bar, got ${fsState.tbHeight}`);
+    assert.ok(Math.abs(fsState.tbTop) <= 1, 'fullscreen bar stays at the top of the window');
+    assert.ok(Math.abs(fsState.mainTop - 38) <= 1, 'content starts right below the slim fullscreen bar');
+    assert.ok(fsState.cardTop >= 38, 'file cards are fully visible below the bar');
+    assert.ok(fsState.actionsCount >= 6, 'new/undo/redo/shortcuts/theme/exit actions remain visible');
+    assert.equal(fsState.exitButtons, 1, 'an explicit exit-fullscreen action is available');
+    assert.ok(fsState.docLeft <= 30, `no reserved control slot on the left (doc title at ${fsState.docLeft})`);
+    assert.ok(fsState.actions.right <= fsState.vw + 1, 'actions stay inside the window');
     await shot(page, 'fullscreen.png');
 
-    // Moving the pointer to the top edge reveals the bar with controls + brand.
-    await page.mouse.move(300, 2);
-    await settle(page, 450);
-    const revealed = await page.evaluate(() => {
-      const tb = document.querySelector('[data-testid="titlebar"]');
-      const rect = tb.getBoundingClientRect();
-      return { cls: tb.className, top: rect.top, controls: document.querySelectorAll('[data-testid="window-controls"] button').length };
-    });
-    assert.ok(revealed.cls.includes('is-revealed'), 'titlebar reveals at the top edge');
-    assert.ok(Math.abs(revealed.top) <= 1, 'revealed titlebar overlays the top edge');
-    assert.equal(revealed.controls, 3);
-    await shot(page, 'fullscreen-controls.png');
+    // Actions stay live in fullscreen: toggling the theme works without leaving it.
+    const themeBefore = await page.evaluate(() => document.documentElement.dataset.theme);
+    await click(page, 'theme-toggle');
+    await settle(page, 400);
+    assert.notEqual(await page.evaluate(() => document.documentElement.dataset.theme), themeBefore);
+    assert.equal(
+      await page.evaluate(() => document.querySelector('.app')?.getAttribute('data-fullscreen')),
+      'true',
+      'using an action does not leave fullscreen',
+    );
+    await click(page, 'theme-toggle');
+    await settle(page, 300);
 
-    // Pointer away hides it again; Esc exits fullscreen and restores the row.
-    await page.mouse.move(500, 420);
-    await settle(page, 500);
-    const hiddenAgain = await page.evaluate(() => document.querySelector('[data-testid="titlebar"]').getBoundingClientRect().bottom <= 1);
-    assert.ok(hiddenAgain, 'titlebar hides when the pointer leaves the top edge');
+    // Esc exits fullscreen and restores the normal one-row chrome.
     await page.keyboard.press('Escape');
     await waitFor(
       () => page.evaluate(() => document.querySelector('.app')?.getAttribute('data-fullscreen') === 'false'),
@@ -1247,10 +1419,35 @@ test('custom window chrome and fullscreen auto-hide', async () => {
     const restored = await page.evaluate(() => {
       const tb = document.querySelector('[data-testid="titlebar"]').getBoundingClientRect();
       const main = document.querySelector('.app-main').getBoundingClientRect();
-      return { tbTop: tb.top, tbBottom: tb.bottom, mainTop: main.top };
+      return {
+        tbTop: tb.top,
+        tbHeight: tb.height,
+        mainTop: main.top,
+        controls: document.querySelectorAll('[data-testid="window-controls"] button').length,
+        brandMarks: document.querySelectorAll('[data-testid="brand-mark"]').length,
+        brandNames: document.querySelectorAll('[data-testid="brand-name"]').length,
+      };
     });
-    assert.ok(Math.abs(restored.tbTop) <= 1 && restored.tbBottom >= 45, 'titlebar returns after exiting fullscreen');
+    assert.ok(Math.abs(restored.tbTop) <= 1 && Math.abs(restored.tbHeight - 46) <= 1, 'normal titlebar returns');
     assert.ok(Math.abs(restored.mainTop - 46) <= 1, 'main content is pushed below the titlebar again');
+    assert.equal(restored.controls, 3);
+    assert.equal(restored.brandMarks, 1);
+    assert.equal(restored.brandNames, 1);
+
+    // Re-enter fullscreen and leave via the explicit button.
+    await click(page, 'window-toggle');
+    await waitFor(
+      () => page.evaluate(() => document.querySelector('.app')?.getAttribute('data-fullscreen') === 'true'),
+      { timeout: 7000, message: 'enter fullscreen again' },
+    );
+    await settle(page, 800);
+    await click(page, 'exit-fullscreen');
+    await waitFor(
+      () => page.evaluate(() => document.querySelector('.app')?.getAttribute('data-fullscreen') === 'false'),
+      { timeout: 6000, message: 'exit fullscreen via button' },
+    );
+    await settle(page, 700);
+    assert.equal(await countSel(page, `${sel('window-controls')} button`), 3);
     await assertClean(ctx);
   } finally {
     await close(ctx);

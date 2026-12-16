@@ -2,6 +2,33 @@
 
 All notable changes to DiffCompare are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## 1.2.0 — 2026-12-16
+
+Direct in-place editing with real-time re-diff, and a fullscreen titlebar that keeps working actions instead of hiding everything.
+
+### Changed
+
+- **Edit directly in the comparison text — live** — every text line in both panes is now an always-editable text box; there is no edit button, no edit mode and no apply step. Click any line and type or paste: the diff rows, inline highlights, counts, overview marks and stats update immediately. `Enter` creates a new editable line, `Backspace` at a line start / `Delete` at a line end joins lines, and multiline paste is split into lines. A translucent highlight layer sits behind a transparent textarea so inline word/character highlighting and search hits remain visible while editing. IME composition is supported (the preedit is shown natively and committed text is diffed live).
+- **Paste flow uses the live panes** — 「粘贴文本」 opens two blank, directly editable panes with the left one focused; no modal or "start comparison" action. Untouched pasted panes are clean; typing marks them unsaved and `⌘S` prompts for paths.
+- **Trailing-newline editing** — documents ending in a newline expose an empty ghost line at the bottom, and empty documents expose line 1 at the top, so the final blank line can be typed into or merged naturally (`Backspace` removes the trailing newline; `Enter` adds it). The explicit EOF difference row remains for trailing-newline-only diffs.
+- **Editing keeps the rich diff** — row alignment, filler rows, diff-only folding, search, merge/undo/save, encodings and exports all continue to work live. Editing while 「仅显示差异」 is on automatically switches back to the full view and restores focus, so a line never vanishes mid-keystroke.
+- **Undo granularity** — consecutive keystrokes in the same pane coalesce into one undo step (about 1.2s idle window); merge, swap, undo/redo and open actions start fresh history. Titlebar undo works after leaving a text box; native undo inside a line remains available.
+- **Fullscreen titlebar redesigned** — fullscreen no longer removes the whole top bar. Traffic lights and the app icon/name are not rendered at all (no reserved left-side control slot, no leftover brand), while the action buttons (new / undo / redo / shortcuts / theme) remain in a slim 38px bar together with the comparison title and a clear 「退出全屏」 button (`Esc` also exits). The bar stays in the layout, so content begins directly below it and actions never disappear.
+- **Removed edit-related UI** — pencil edit buttons on file cards, the Edit → Edit Left/Right Text menu items, `edit-left`/`edit-right` commands, `InlineEditor`, the separate edit state, and the waiting-state edit button were removed; the shortcut sheet and status bar now point at direct editing (`点击文本直接修改`).
+- **Status bar hint** — adds 「点击文本直接修改」 next to the row/difference stats.
+
+### Fixed
+
+- **Stale DOM value after Enter** — splitting a line used to leave the newline in the original textarea's DOM value; line editors now sync on every render and strip split content immediately, so later merges/carets stay correct.
+- **Forward delete merge** — `Delete` at the end of a line now joins the next line (the previous guard compared against the single line's text instead of the document).
+- **Iframe-safe text metrics** — the highlight overlay no longer changes font weight for active search hits, keeping glyph metrics identical to the transparent textarea so the caret stays aligned.
+
+### Tests
+
+- Unit suite expanded to **200 tests** (new `tests/unit/live-edit.test.ts` with 18 cases for line splitting, multiline/CRLF paste, ghost lines, caret mapping and Backspace/Delete line joins).
+- E2E suite remains **15 tests**, now covering direct live editing (match merges a block live, keyboard typing, titlebar undo, dirty guards), pasted live panes, line split/merge, empty-document ghost line, trailing-newline editing, and the redesigned fullscreen titlebar (no controls/brand, actions remain usable, explicit exit and `Esc`). Screenshots regenerated; `inline-edit.png` → `live-edit.png`; `fullscreen-controls.png` removed.
+- **200 unit / 15 E2E** pass.
+
 ## 1.1.0 — 2026-12-15
 
 First public release: a calmer, more direct comparison workspace built around the principle "simple is best".

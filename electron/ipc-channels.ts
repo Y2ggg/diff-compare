@@ -55,8 +55,6 @@ export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: IpcErrorP
 export const MENU_COMMANDS = [
   'open-left',
   'open-right',
-  'edit-left',
-  'edit-right',
   'save',
   'save-as-left',
   'save-as-right',

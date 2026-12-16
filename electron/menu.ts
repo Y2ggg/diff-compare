@@ -122,9 +122,6 @@ function buildTemplate(): MenuItemConstructorOptions[] {
       { role: 'selectAll', label: '全选' },
       separator(),
       cmd('查找…', 'find'),
-      separator(),
-      cmd('编辑左侧文本…', 'edit-left'),
-      cmd('编辑右侧文本…', 'edit-right'),
     ],
   };
 

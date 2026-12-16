@@ -9,7 +9,6 @@ interface StatusbarProps {
   docs: DocsState;
   diff: DiffResult | null;
   zoom: number;
-  editingLabel?: string | null;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onZoomReset: () => void;
@@ -29,26 +28,25 @@ function buildSummary(docs: DocsState, diff: DiffResult | null): string {
   const similarity = `${(stats.similarity * 100).toFixed(1)}%`;
   // "共 N 行" reflects the compared documents (aligned filler rows excluded).
   const fileLines = Math.max(stats.leftLines, stats.rightLines);
-  return `共 ${fileLines} 行 · ${stats.blocks} 处差异 · 相似度 ${similarity}`;
+  return `共 ${fileLines} 行 · ${stats.blocks} 处差异 · 相似度 ${similarity} · 点击文本直接修改`;
 }
 
 export function Statusbar({
   docs,
   diff,
   zoom,
-  editingLabel,
   onZoomIn,
   onZoomOut,
   onZoomReset,
 }: StatusbarProps) {
   const mod = modKeyLabel();
-  const summary = editingLabel || buildSummary(docs, diff);
-  const hasAny = Boolean(editingLabel || docs.left || docs.right);
+  const summary = buildSummary(docs, diff);
+  const hasAny = Boolean(docs.left || docs.right);
 
   return (
     <footer className="statusbar" data-testid="statusbar">
       <div className="statusbar-left">
-        <span className={cx('status-dot', hasAny && 'is-active', editingLabel && 'is-editing')} aria-hidden="true" />
+        <span className={cx('status-dot', hasAny && 'is-active')} aria-hidden="true" />
         <span className="status-summary" title={summary}>
           {summary}
         </span>

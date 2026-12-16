@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import {
   Keyboard,
   Maximize2,
@@ -38,10 +37,6 @@ interface TitlebarProps {
   onToggleTheme: () => void;
 }
 
-/** Distance from the top edge that reveals the bar in fullscreen. */
-const FULLSCREEN_REVEAL_ZONE = 6;
-const TITLEBAR_HIDE_Y = 56;
-
 export function Titlebar({
   comparisonTitle,
   canUndo,
@@ -58,26 +53,6 @@ export function Titlebar({
   const ThemeIcon = theme === 'dark' ? Sun : Moon;
   const themeLabel = theme === 'dark' ? '切换到浅色主题' : '切换到深色主题';
   const { fullscreen, maximized, focused } = windowState;
-  const [revealed, setRevealed] = useState(false);
-
-  // In fullscreen the whole titlebar is hidden (no reserved traffic-light gap,
-  // no brand row); moving the pointer to the top edge reveals it like a native
-  // macOS fullscreen window.
-  useEffect(() => {
-    if (!fullscreen) {
-      setRevealed(false);
-      return;
-    }
-    const onMouseMove = (event: MouseEvent) => {
-      if (event.clientY <= FULLSCREEN_REVEAL_ZONE) {
-        setRevealed(true);
-      } else if (event.clientY > TITLEBAR_HIDE_Y) {
-        setRevealed(false);
-      }
-    };
-    window.addEventListener('mousemove', onMouseMove, { passive: true });
-    return () => window.removeEventListener('mousemove', onMouseMove);
-  }, [fullscreen]);
 
   const showControls = isElectron;
   const greenIsFullscreen = isMac;
@@ -96,17 +71,10 @@ export function Titlebar({
         'titlebar',
         'drag-region',
         fullscreen && 'titlebar--fullscreen',
-        fullscreen && revealed && 'is-revealed',
         !focused && 'is-blurred',
       )}
       data-testid="titlebar"
       data-fullscreen={fullscreen ? 'true' : 'false'}
-      onMouseEnter={() => {
-        if (fullscreen) setRevealed(true);
-      }}
-      onMouseLeave={() => {
-        if (fullscreen) setRevealed(false);
-      }}
       onDoubleClick={(event) => {
         const target = event.target as HTMLElement | null;
         if (target?.closest('button, .no-drag')) return;
@@ -114,7 +82,7 @@ export function Titlebar({
         else toggleWindowMaximize();
       }}
     >
-      {showControls ? (
+      {showControls && !fullscreen ? (
         <div className="window-controls no-drag" data-testid="window-controls">
           <button
             type="button"
@@ -152,20 +120,40 @@ export function Titlebar({
         </div>
       ) : null}
 
-      <div className="titlebar-brand">
-        <img className="brand-mark" src={brandMark} alt="" width={24} height={24} draggable={false} />
-        <span className="brand-name">DiffCompare</span>
-        {comparisonTitle ? (
-          <>
-            <span className="brand-divider" aria-hidden="true" />
+      {fullscreen ? (
+        <div className="titlebar-brand titlebar-brand--fullscreen" data-testid="titlebar-brand">
+          {comparisonTitle ? (
             <span className="titlebar-doc" title={comparisonTitle}>
               {comparisonTitle}
             </span>
-          </>
-        ) : null}
-      </div>
+          ) : null}
+        </div>
+      ) : (
+        <div className="titlebar-brand" data-testid="titlebar-brand">
+          <img
+            className="brand-mark"
+            data-testid="brand-mark"
+            src={brandMark}
+            alt=""
+            width={24}
+            height={24}
+            draggable={false}
+          />
+          <span className="brand-name" data-testid="brand-name">
+            DiffCompare
+          </span>
+          {comparisonTitle ? (
+            <>
+              <span className="brand-divider" aria-hidden="true" />
+              <span className="titlebar-doc" title={comparisonTitle}>
+                {comparisonTitle}
+              </span>
+            </>
+          ) : null}
+        </div>
+      )}
 
-      <div className="titlebar-actions no-drag">
+      <div className="titlebar-actions no-drag" data-testid="titlebar-actions">
         <button
           type="button"
           className="icon-btn"
@@ -220,6 +208,23 @@ export function Titlebar({
         >
           <ThemeIcon size={16} strokeWidth={1.9} />
         </button>
+        {fullscreen ? (
+          <>
+            <span className="titlebar-sep" aria-hidden="true" />
+            <button
+              type="button"
+              className="titlebar-exit-fullscreen"
+              data-testid="exit-fullscreen"
+              aria-label="退出全屏"
+              title="退出全屏 (Esc)"
+              onClick={() => toggleWindowFullscreen()}
+            >
+              <Minimize2 size={13} strokeWidth={2.2} />
+              退出全屏
+              <kbd className="kbd kbd--tiny">Esc</kbd>
+            </button>
+          </>
+        ) : null}
       </div>
     </header>
   );

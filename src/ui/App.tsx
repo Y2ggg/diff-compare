@@ -5,7 +5,6 @@ import {
   buildHtmlReport,
   buildUnifiedDiff,
   computeDiff,
-  normalizeEditedText,
 } from '../lib';
 import {
   exportTextFile,
@@ -45,7 +44,6 @@ import type {
   BlockAnchor,
   DocsState,
   DocState,
-  EditingState,
   HistorySnapshot,
   HistoryState,
   ModalState,
@@ -133,9 +131,8 @@ export default function App() {
   });
   const windowStateRef = useRef<WindowState>(windowState);
   windowStateRef.current = windowState;
-  const [editing, setEditing] = useState<EditingState | null>(null);
-  const editingRef = useRef<EditingState | null>(editing);
-  editingRef.current = editing;
+  const [focusRequest, setFocusRequest] = useState<{ side: Side; lineNo: number; nonce: number } | null>(null);
+  const focusNonceRef = useRef(0);
 
   /* ---------------------------------------------------------------------- */
   /* Refs: synchronous mirrors for event handlers and imperative effects     */
@@ -162,6 +159,8 @@ export default function App() {
   const selectionIntentRef = useRef<SelectionIntent | null>(null);
   const searchReturnFocusRef = useRef<HTMLElement | null>(null);
   const scrollNonceRef = useRef(0);
+  /** Coalesces consecutive keystrokes into one undo step for direct editing. */
+  const liveEditSessionRef = useRef<{ side: Side; at: number } | null>(null);
 
   /* ---------------------------------------------------------------------- */
   /* Derived diff state                                                      */
@@ -288,8 +287,8 @@ export default function App() {
   }
 
   function resetForNewDocs() {
-    editingRef.current = null;
-    setEditing(null);
+    liveEditSessionRef.current = null;
+    setFocusRequest(null);
     commitHistory({ past: [], future: [] });
     setOptions(DEFAULT_DIFF_OPTIONS);
     setDiffOnly(false);
@@ -334,6 +333,7 @@ export default function App() {
     assignments: Array<{ side: Side; doc: DocState }>,
     options?: { freshUi?: boolean },
   ) {
+    liveEditSessionRef.current = null;
     const previous = docsRef.current;
     const wasEmpty = !previous.left && !previous.right;
     const fresh = Boolean(options?.freshUi || wasEmpty);
@@ -415,10 +415,6 @@ export default function App() {
 
   async function handleOpenPaths(paths: string[]) {
     if (!paths || paths.length === 0) return;
-    if (editingRef.current) {
-      pushToast('请先完成当前编辑（⌘↵）或取消（Esc）', 'info');
-      return;
-    }
     const current = docsRef.current;
     const targets: Array<{ side: Side; path: string }> = [];
     if (paths.length >= 2) {
@@ -449,10 +445,6 @@ export default function App() {
 
   async function handleDropFiles(target: Side | 'auto', files: File[]) {
     if (!files || files.length === 0) return;
-    if (editingRef.current) {
-      pushToast('请先完成当前编辑（⌘↵）或取消（Esc）', 'info');
-      return;
-    }
     const list = files.slice(0, 2);
     const current = docsRef.current;
     const assignments: Array<{ side: Side; file: File }> = [];
@@ -499,43 +491,36 @@ export default function App() {
   }
 
   function requestNewCompare() {
-    if (editingRef.current) {
-      setModal({
-        type: 'confirm',
-        title: '放弃当前编辑？',
-        message: '编辑区还有未应用的修改，继续将丢失这些内容。',
-        confirmLabel: '放弃并继续',
-        cancelLabel: '继续编辑',
-        tone: 'danger',
-        action: performNewCompare,
-      });
-      return;
-    }
     guardUnsaved(['left', 'right'], performNewCompare);
   }
 
+  /**
+   * Start a pasted comparison with two blank, directly editable panes. Both
+   * panes are ordinary documents from the start, so typing/pasting updates the
+   * diff live with no modal or apply step.
+   */
   function startPasteCompare() {
     resetForNewDocs();
+    liveEditSessionRef.current = null;
     commitHistory({ past: [], future: [] });
+    const blank = (name: string): DocState => ({
+      ...makePastedDoc(name, '', '\n'),
+      savedText: '',
+    });
     commitDocs({
-      left: makePastedDoc('未命名-左侧.txt', '', '\n'),
-      right: makePastedDoc('未命名-右侧.txt', '', '\n'),
+      left: blank('未命名-左侧.txt'),
+      right: blank('未命名-右侧.txt'),
     });
     activeBlockRef.current = null;
     setActiveBlock(null);
-    const next: EditingState = {
-      source: 'paste',
-      leftDraft: '',
-      rightDraft: '',
-      focusSide: 'left',
-    };
-    editingRef.current = next;
-    setEditing(next);
+    focusNonceRef.current += 1;
+    setFocusRequest({ side: 'left', lineNo: 1, nonce: focusNonceRef.current });
   }
 
   function performSwap() {
     const current = docsRef.current;
     if (!current.left || !current.right) return;
+    liveEditSessionRef.current = null;
     commitHistory({ past: [], future: [] });
     clearExpandedGaps();
     selectionIntentRef.current = { policy: 'first', anchor: null, scroll: 'center' };
@@ -605,6 +590,7 @@ export default function App() {
         rightStart: block.rightStart,
       };
       pushHistory();
+      liveEditSessionRef.current = null;
       clearExpandedGaps();
       selectionIntentRef.current = { policy: 'merge', anchor, scroll: 'nearest' };
       commitDocs({ left: nextLeft, right: nextRight });
@@ -633,6 +619,7 @@ export default function App() {
       future: [currentSnapshot, ...history.future],
     });
     const anchor = previous.anchor;
+    liveEditSessionRef.current = null;
     clearExpandedGaps();
     selectionIntentRef.current = {
       policy: anchor ? 'nearest' : 'first',
@@ -657,6 +644,7 @@ export default function App() {
       future: history.future.slice(1),
     });
     const anchor = nextSnapshot.anchor;
+    liveEditSessionRef.current = null;
     clearExpandedGaps();
     selectionIntentRef.current = {
       policy: anchor ? 'nearest' : 'first',
@@ -667,103 +655,69 @@ export default function App() {
   }
 
   /* ---------------------------------------------------------------------- */
-  /* Editing                                                                 */
+  /* Direct live editing                                                     */
   /* ---------------------------------------------------------------------- */
 
-  /* ---------------------------------------------------------------------- */
-  /* Inline editing (directly inside the comparison workspace)              */
-  /* ---------------------------------------------------------------------- */
-
-  function requestEdit(side: Side) {
+  /**
+   * Every text row in the diff panes is a text box. Each input commits the new
+   * document text immediately, so rows, counts and inline highlights re-diff
+   * live. Consecutive keystrokes in the same pane are coalesced into one undo
+   * snapshot; merges and undo/redo push their own snapshots.
+   */
+  function handleEditText(side: Side, nextText: string) {
     const current = docsRef.current;
-    if (!current.left && !current.right) return;
-    const next: EditingState = {
-      source: 'edit',
-      leftDraft: current.left?.text ?? '',
-      rightDraft: current.right?.text ?? '',
-      focusSide: side,
-    };
-    setSearchOpen(false);
-    setActiveMatch(0);
-    editingRef.current = next;
-    setEditing(next);
-  }
-
-  function handleEditDraftChange(side: Side, value: string) {
-    setEditing((prev) => {
-      if (!prev) return prev;
-      const next: EditingState = {
-        ...prev,
-        leftDraft: side === 'left' ? value : prev.leftDraft,
-        rightDraft: side === 'right' ? value : prev.rightDraft,
-      };
-      editingRef.current = next;
-      return next;
+    const doc = current[side];
+    if (!doc || nextText === doc.text) return;
+    const now = Date.now();
+    const session = liveEditSessionRef.current;
+    if (!session || session.side !== side || now - session.at > 1200) {
+      pushHistory();
+      liveEditSessionRef.current = { side, at: now };
+    } else {
+      session.at = now;
+    }
+    commitDocs({
+      ...current,
+      [side]: { ...doc, text: nextText, size: byteLength(nextText) },
     });
   }
 
-  function cancelEditing() {
-    const draft = editingRef.current;
-    if (!draft) return;
-    editingRef.current = null;
-    setEditing(null);
-    if (draft.source === 'paste') performNewCompare();
+  /**
+   * Editing while equal rows are hidden would make an edited line vanish the
+   * moment it matches the other side; reveal all rows first and let the line
+   * editor bring focus back to the same cell.
+   */
+  function handleEditFocus() {
+    if (!diffOnlyRef.current) return;
+    clearExpandedGaps();
+    setDiffOnly(false);
+    pushToast('已显示全部行，修改会实时更新对比', 'info', 2000);
   }
 
-  function applyEditing() {
-    const draft = editingRef.current;
-    if (!draft) return;
-    const current = docsRef.current;
-    if (draft.source === 'paste' && draft.leftDraft === '' && draft.rightDraft === '') {
-      pushToast('请至少输入一侧文本', 'info');
-      return;
-    }
-    try {
-      const leftNormalized = normalizeEditedText(draft.leftDraft);
-      const rightNormalized = normalizeEditedText(draft.rightDraft);
-      const leftChanged = Boolean(current.left && leftNormalized.text !== current.left.text);
-      const rightChanged = Boolean(current.right && rightNormalized.text !== current.right.text);
-      if (draft.source === 'edit' && !leftChanged && !rightChanged) {
-        editingRef.current = null;
-        setEditing(null);
-        return;
+  // Keep the active block valid while live edits change block counts. When
+  // the first difference appears from direct editing (e.g. typing into the
+  // blank paste panes), select it without scrolling so merge actions become
+  // available immediately.
+  useEffect(() => {
+    const list = diffRef.current?.blocks ?? [];
+    setActiveBlock((prev) => {
+      if (list.length === 0) {
+        if (prev == null) return prev;
+        activeBlockRef.current = null;
+        return null;
       }
-      const anchor = captureAnchor();
-      if (draft.source === 'edit') {
-        pushHistory();
-      } else {
-        commitHistory({ past: [], future: [] });
+      if (prev == null) {
+        activeBlockRef.current = 0;
+        return 0;
       }
-      clearExpandedGaps();
-      const next: DocsState = {
-        left: current.left
-          ? {
-              ...current.left,
-              text: leftNormalized.text,
-              size: byteLength(leftNormalized.text),
-              eol: draft.source === 'paste' ? leftNormalized.eol : current.left.eol,
-            }
-          : null,
-        right: current.right
-          ? {
-              ...current.right,
-              text: rightNormalized.text,
-              size: byteLength(rightNormalized.text),
-              eol: draft.source === 'paste' ? rightNormalized.eol : current.right.eol,
-            }
-          : null,
-      };
-      editingRef.current = null;
-      setEditing(null);
-      selectionIntentRef.current =
-        draft.source === 'edit' && anchor
-          ? { policy: 'nearest', anchor, scroll: 'nearest' }
-          : { policy: 'first', anchor: null, scroll: 'center' };
-      commitDocs(next);
-    } catch (err) {
-      showError('应用修改失败', err);
-    }
-  }
+      if (prev >= list.length) {
+        const next = list.length - 1;
+        activeBlockRef.current = next;
+        return next;
+      }
+      return prev;
+    });
+  }, [diff]);
 
   /* ---------------------------------------------------------------------- */
   /* Saving                                                                  */
@@ -800,6 +754,7 @@ export default function App() {
       };
       const nextDocs: DocsState = { ...docsRef.current, [side]: nextDoc };
       commitDocs(nextDocs);
+      liveEditSessionRef.current = null;
       if (nextDocs.left && nextDocs.right) recordRecent(nextDocs.left, nextDocs.right);
       pushToast(`已保存 ${nextDoc.name}`, 'success');
     } catch (err) {
@@ -1056,34 +1011,18 @@ export default function App() {
         document.execCommand(command === 'undo' ? 'undo' : 'redo');
         return;
       }
-      if (modalRef.current || editingRef.current) return;
+      if (modalRef.current) return;
       if (command === 'undo') performUndo();
       else performRedo();
       return;
     }
     if (modalRef.current) return;
-    if (editingRef.current) {
-      if (command === 'save' || command === 'save-as-left' || command === 'save-as-right') {
-        pushToast('请先完成编辑（⌘↵）再保存', 'info');
-      } else if (command === 'shortcuts') {
-        openShortcuts();
-      } else if (command === 'toggle-theme') {
-        toggleTheme();
-      }
-      return;
-    }
     switch (command) {
       case 'open-left':
         requestOpenSide('left');
         break;
       case 'open-right':
         requestOpenSide('right');
-        break;
-      case 'edit-left':
-        requestEdit('left');
-        break;
-      case 'edit-right':
-        requestEdit('right');
         break;
       case 'save':
         void performSaveAll();
@@ -1170,26 +1109,6 @@ export default function App() {
     const editable = isEditableElement(target) || isEditableElement(document.activeElement);
     const code = event.code;
     const key = event.key;
-
-    // Inline editor owns Esc / ⌘Enter; block other app shortcuts while editing.
-    if (editingRef.current) {
-      if (key === 'Escape') {
-        event.preventDefault();
-        cancelEditing();
-        return;
-      }
-      if (modPressed && (code === 'Enter' || code === 'NumpadEnter')) {
-        event.preventDefault();
-        applyEditing();
-        return;
-      }
-      if (modPressed && code === 'KeyS') {
-        event.preventDefault();
-        pushToast('请先完成编辑（⌘↵）再保存', 'info');
-        return;
-      }
-      return;
-    }
 
     if (key === 'Escape') {
       if (searchOpenRef.current) {
@@ -1498,7 +1417,6 @@ export default function App() {
 
   const workspaceHandlers: WorkspaceHandlers = {
     onOpen: requestOpenSide,
-    onEdit: requestEdit,
     onSave: (side) => {
       void performSaveSide(side, false);
     },
@@ -1542,8 +1460,8 @@ export default function App() {
     >
       <Titlebar
         comparisonTitle={comparisonTitle}
-        canUndo={!editing && historyState.past.length > 0}
-        canRedo={!editing && historyState.future.length > 0}
+        canUndo={historyState.past.length > 0}
+        canRedo={historyState.future.length > 0}
         theme={theme}
         windowState={windowState}
         onNewCompare={requestNewCompare}
@@ -1593,10 +1511,9 @@ export default function App() {
             viewport={viewport}
             blockPositions={blockPositions}
             zoom={zoom}
-            editing={editing}
-            onEditDraftChange={handleEditDraftChange}
-            onEditApply={applyEditing}
-            onEditCancel={cancelEditing}
+            focusRequest={focusRequest}
+            onEditText={handleEditText}
+            onEditFocus={handleEditFocus}
             handlers={workspaceHandlers}
           />
         )}
@@ -1606,13 +1523,6 @@ export default function App() {
         docs={docs}
         diff={diff}
         zoom={zoom}
-        editingLabel={
-          editing
-            ? editing.source === 'paste'
-              ? '粘贴文本 · 输入后点击「开始对比」'
-              : '编辑模式 · 修改后点击「重新对比」'
-            : null
-        }
         onZoomIn={zoomIn}
         onZoomOut={zoomOut}
         onZoomReset={zoomReset}
